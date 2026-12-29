@@ -73,12 +73,17 @@ var _weapon_yaw: SpinBox
 var _pose_name: LineEdit
 var _pose_list: ItemList
 var player: SequencePlayer
+var captures: CapturePlayer
 var _seq_name: LineEdit
 var _seq_list: ItemList
 var _seq_files: ItemList
 var _seq_transition: SpinBox
 var _seq_hold: SpinBox
 var _seq_scrub: HSlider
+var _cap_files: ItemList
+var _cap_scrub: HSlider
+var _cap_time: Label
+var _cap_note: Label
 var _seq_time: Label
 var _sequence: Sequence
 var _sequence_path := ""   ## the file _sequence was read from or last written to
@@ -88,6 +93,7 @@ var _export_status: Label
 ## An exported build cannot write into res://, so it falls back to the user folder.
 static var POSES_DIR := "res://poses"
 static var SEQUENCES_DIR := "res://sequences"
+static var CAPTURES_DIR := "res://captures"
 
 
 ## Picks writable data folders: the project's own when running from source, the user folder in
@@ -108,12 +114,13 @@ static func choose_data_dirs() -> void:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(d))
 
 
-func setup(ctrl: PoseController, posing_scene: PosingScene, grip_director: GripDirector = null, orbit_camera: OrbitCamera = null, sequence_player: SequencePlayer = null) -> void:
+func setup(ctrl: PoseController, posing_scene: PosingScene, grip_director: GripDirector = null, orbit_camera: OrbitCamera = null, sequence_player: SequencePlayer = null, capture_player: CapturePlayer = null) -> void:
 	controller = ctrl
 	scene = posing_scene
 	grips = grip_director
 	camera = orbit_camera
 	player = sequence_player
+	captures = capture_player
 	choose_data_dirs()
 	custom_minimum_size.x = 300
 	var scroll := ScrollContainer.new()
@@ -415,6 +422,8 @@ func setup(ctrl: PoseController, posing_scene: PosingScene, grip_director: GripD
 		scene.primary_uke_id = _primary_uke.get_item_metadata(i) if i >= 0 else "")
 	crow.add_child(_primary_uke)
 
+	_build_captures(vb)
+
 	vb.add_child(_header("Poses"))
 	_pose_name = LineEdit.new(); _pose_name.placeholder_text = "Pose name"
 	vb.add_child(_pose_name)
@@ -503,15 +512,13 @@ func setup(ctrl: PoseController, posing_scene: PosingScene, grip_director: GripD
 	var exs := Button.new(); exs.text = "Export Front+Side stills of the sequence"
 	exs.tooltip_text = "Two stills per phase, front and side, at full size"
 	exs.pressed.connect(func():
-		if _sequence:
-			_on_save_sequence_pressed()
+		if await _on_save_sequence_pressed():
 			stills_export_requested.emit(_sequence, transparent.button_pressed))
 	vb.add_child(exs)
 	var exv := Button.new(); exv.text = "Export video of the sequence"
 	exv.tooltip_text = "Renders every frame in a second window, then encodes MP4 with ffmpeg (AVI if ffmpeg is missing)"
 	exv.pressed.connect(func():
-		if _sequence:
-			_on_save_sequence_pressed()
+		if await _on_save_sequence_pressed():
 			video_export_requested.emit(_sequence))
 	vb.add_child(exv)
 	_export_status = Label.new()
@@ -1003,6 +1010,122 @@ func _confirm_overwrite(path: String, what := "pose") -> bool:
 	return box["ok"]
 
 
+# ---------------------------------------------------------------- captured from video
+
+## A clip as tools/mocap captured it: watched from anywhere, and taken apart into poses.
+func _build_captures(vb: VBoxContainer) -> void:
+	if captures == null:
+		return
+	vb.add_child(_header("From video"))
+	_cap_files = ItemList.new()
+	_cap_files.custom_minimum_size.y = 50
+	_cap_files.tooltip_text = "Movements captured from clips (captures/, made by tools/capture.sh)"
+	_cap_files.item_activated.connect(func(_i): _on_load_capture_pressed())
+	vb.add_child(_cap_files)
+	var row := HBoxContainer.new(); vb.add_child(row)
+	var load_btn := Button.new(); load_btn.text = "Load"; load_btn.pressed.connect(_on_load_capture_pressed); row.add_child(load_btn)
+	for b in [["|<", -1, "One frame back"], ["Play", 0, ""], ["Pause", 2, ""], [">|", 1, "One frame on"]]:
+		var btn := Button.new(); btn.text = b[0]; btn.tooltip_text = b[2]
+		btn.pressed.connect(func():
+			if player: player.pause()
+			match b[1]:
+				0: captures.play()
+				2: captures.playing = false
+				_: captures.step(b[1]))
+		row.add_child(btn)
+	_cap_time = Label.new(); _cap_time.text = "0.00 s"; row.add_child(_cap_time)
+	_cap_scrub = HSlider.new(); _cap_scrub.step = 0.001; _cap_scrub.max_value = 1.0
+	_cap_scrub.value_changed.connect(func(v: float):
+		if not _updating:
+			if player: player.pause()
+			captures.playing = false
+			captures.seek(v))
+	vb.add_child(_cap_scrub)
+	var row2 := HBoxContainer.new(); vb.add_child(row2)
+	var speed := OptionButton.new()
+	for s in [["1×", 1.0], ["½×", 0.5], ["¼×", 0.25], ["⅒×", 0.1]]:
+		speed.add_item(s[0]); speed.set_item_metadata(speed.item_count - 1, s[1])
+	speed.item_selected.connect(func(i: int): captures.speed = speed.get_item_metadata(i))
+	row2.add_child(speed)
+	var film := CheckButton.new(); film.text = "Clip's camera"
+	film.tooltip_text = "Look from where the clip was filmed, following its camera"
+	film.toggled.connect(func(on: bool):
+		captures.film_view = on
+		if on: captures.seek(captures.time))
+	row2.add_child(film)
+	var make := Button.new(); make.text = "Make poses and a sequence"
+	make.tooltip_text = "Saves the clip's phases (or evenly spread moments) as poses and a sequence of them, to make a variation of"
+	make.pressed.connect(_on_capture_to_sequence_pressed)
+	vb.add_child(make)
+	_cap_note = Label.new()
+	_cap_note.add_theme_font_size_override("font_size", 11)
+	_cap_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(_cap_note)
+	captures.time_changed.connect(func(t: float):
+		_updating = true
+		_cap_scrub.value = t
+		_cap_time.text = "%.2f s" % t
+		_updating = false)
+	_refresh_captures()
+
+
+func _refresh_captures() -> void:
+	_cap_files.clear()
+	var d := DirAccess.open(CAPTURES_DIR)
+	if d == null:
+		return
+	for f in d.get_files():
+		if f.get_extension() == "json":
+			_cap_files.add_item(f.get_basename())
+
+
+func _on_load_capture_pressed() -> void:
+	var sel := _cap_files.get_selected_items()
+	if sel.is_empty():
+		return
+	open_capture(CAPTURES_DIR.path_join(_cap_files.get_item_text(sel[0]) + ".json"))
+
+
+func open_capture(path: String) -> void:
+	var c := Capture.load(path)
+	if c == null:
+		_cap_note.text = "%s could not be read as a capture" % path.get_file()
+		return
+	if player:
+		player.pause()
+	_updating = true
+	_cap_scrub.max_value = maxf(c.duration(), 0.01)
+	_updating = false
+	captures.open(c)
+	if camera and not captures.film_view:
+		camera.apply_preset(CameraPresets.side(scene))
+	_cap_note.text = "%s, %.1f s. %s" % [c.name, c.duration(), c.source]
+
+
+func _on_capture_to_sequence_pressed() -> void:
+	var c := captures.capture
+	if c == null:
+		return
+	captures.seek(captures.time)   # restages, if the scene was given to something else
+	captures.playing = false
+	var m := c.moments()
+	var dirs := [ProjectSettings.globalize_path(POSES_DIR), ProjectSettings.globalize_path(SEQUENCES_DIR)]
+	var result: Dictionary = await c.to_sequence(scene, grips, c.name, m["times"], m["labels"], dirs[0], dirs[1])
+	if result.has("exists") and await _confirm_overwrite(str(result["exists"][0]), "%d files" % result["exists"].size()):
+		result = await c.to_sequence(scene, grips, c.name, m["times"], m["labels"], dirs[0], dirs[1], true)
+	if result.has("error"):
+		_cap_note.text = str(result["error"])
+		return
+	_sequence = result["sequence"]
+	_sequence_path = Sequence.sequence_path(SEQUENCES_DIR, _sequence.name)
+	_seq_name.text = _sequence.name
+	_refresh_poses()
+	_refresh_sequence_files()
+	_refresh_sequence()
+	_reload_player()
+	_cap_note.text = "%d poses and the sequence %s: change them below, the capture stays as filmed" % [result["poses"].size(), _sequence.name]
+
+
 func _on_import_draft_pressed() -> void:
 	var dialog := FileDialog.new()
 	dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
@@ -1204,19 +1327,20 @@ func _refresh_sequence_files() -> void:
 			_seq_files.add_item(f.get_basename())
 
 
-func _on_save_sequence_pressed() -> void:
+## True when the sequence is on disk as it is here.
+func _on_save_sequence_pressed() -> bool:
 	if _sequence == null:
-		return
+		return false
 	var name := _seq_name.text.strip_edges()
 	if name == "":
 		set_export_status("Give the sequence a name before saving it.")
-		return
+		return false
 	var seq := _sequence
 	seq.name = name
 	var path := Sequence.sequence_path(SEQUENCES_DIR, name)
 	# Saving again what was opened is what Save is for; landing on another sequence is not.
 	if path != _sequence_path and not await _confirm_overwrite(path, "sequence"):
-		return
+		return false
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SEQUENCES_DIR))
 	var err := seq.save(path)
 	if err != OK:
@@ -1224,6 +1348,7 @@ func _on_save_sequence_pressed() -> void:
 	elif seq == _sequence:
 		_sequence_path = path
 	_refresh_sequence_files()
+	return err == OK
 
 
 func _on_load_sequence_pressed() -> void:

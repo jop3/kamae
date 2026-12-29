@@ -4,6 +4,10 @@
 // is every frame the film shows (base64 in <slug>.motion.json), read after Kamae's solve: per figure its skeleton's transform and
 // every bone's rotation in its parent. Nothing is solved here; between two frames the bones are
 // slerped, so a technique can be played as slowly as anyone likes and still move smoothly.
+//
+// A capture (tools/mocap, docs/video-capture.md) is the same with more to it: the people's own
+// proportions (`figures`), and the camera that filmed them (`camera`), so it can be seen from where
+// the clip was taken, with the clip in the corner or laid over the figures.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -13,7 +17,7 @@ const loader = new GLTFLoader();
 const figureCache = new Map();   // file -> Promise<{scene, bones: Map}>
 let ui = null;                   // the one stage and control bar, moved into whichever technique is open
 let current = null;              // {media, slug, meta, data, figures: [{root, bones, stride offset}]}
-let state = { t: 0, playing: false, speed: 1, follow: true };
+let state = { t: 0, playing: false, speed: 1, follow: true, film: false, mirror: false };
 let last = performance.now();
 let running = false;
 
@@ -33,7 +37,10 @@ function buildUI() {
   const loading = el('div', { class: 'loading', text: 'Loading the figures…' });
   const note = el('div', { class: 'note', text: 'drag: turn · scroll: zoom · right-drag: move' });
   const label = el('div', { class: 'phase-label', 'aria-live': 'polite' });
-  const stage = el('div', { class: 'stage' }, [canvas, loading, note, label]);
+  const clip = el('video', { class: 'clip', muted: '', playsinline: '', preload: 'auto' });
+  clip.muted = true;
+  clip.addEventListener('seeked', () => syncClip());   // a scrub outruns the seeks: catch up with the last
+  const stage = el('div', { class: 'stage' }, [canvas, clip, loading, note, label]);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
@@ -54,6 +61,8 @@ function buildUI() {
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   scene.add(floor);
+  const world = new THREE.Group();   // the figures; turned inside out for the mirror image
+  scene.add(world);
   const grid = new THREE.GridHelper(16, 16, 0x9db497, 0xa9bfa3);
   grid.position.y = 0.002;
   scene.add(grid);
@@ -81,10 +90,20 @@ function buildUI() {
     btn('End-on', 'Along the line between them', () => frameView('end')),
     btn('Above', 'From above', () => frameView('top')),
   ]);
+  const film = btn("Clip's camera", 'From where the clip was filmed (C)', () => setFilm(!state.film));
+  const beside = btn('Clip', 'The clip in the corner, over the figures from its own camera, or away (V)', () => nextClip());
+  const forClip = el('span', { class: 'group' }, [film, beside]);
+  const mirror = btn('Mirror', 'The other side: left for right (M)', () => {
+    state.mirror = !state.mirror;
+    mirror.classList.toggle('on', state.mirror);
+    world.scale.x = state.mirror ? -1 : 1;
+    if (state.film) setFilm(false); else frameView('side');
+  });
+  const who = el('span', { class: 'group' });   // one button per figure: show or hide
   const follow = btn('Follow', 'Keep the figures in the middle as they move (F)', () => { state.follow = !state.follow; follow.classList.toggle('on', state.follow); });
   follow.classList.add('on');
   const full = btn('⤢', 'Full screen', () => { (stage.requestFullscreen || stage.webkitRequestFullscreen || (() => {})).call(stage); });
-  const bar = el('div', { class: 'vbar' }, [prevPhase, back, play, fwd, nextPhase, speed, scrub, time, views, follow, full]);
+  const bar = el('div', { class: 'vbar' }, [prevPhase, back, play, fwd, nextPhase, speed, scrub, time, views, forClip, follow, mirror, who, full]);
 
   canvas.addEventListener('keydown', e => {
     if (e.key === ' ') { togglePlay(); e.preventDefault(); }
@@ -95,12 +114,18 @@ function buildUI() {
       state.speed = SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, i))];
       speed.value = String(state.speed);
     } else if (e.key === 'f' || e.key === 'F') follow.click();
+    else if (e.key === 'm' || e.key === 'M') mirror.click();
+    else if ((e.key === 'c' || e.key === 'C') && current?.meta.camera) film.click();
+    else if ((e.key === 'v' || e.key === 'V') && current?.clip) beside.click();
   });
+  // Taking hold of the view leaves the clip's camera, from where it stands.
+  controls.addEventListener('start', () => { if (state.film) setFilm(false, true); });
+  canvas.addEventListener('wheel', () => { if (state.film) setFilm(false, true); }, { passive: true, capture: true });
   new ResizeObserver(() => {
     const w = stage.clientWidth, h = stage.clientHeight;
-    if (w && h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+    if (w && h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); placeClip(); }
   }).observe(stage);
-  return { stage, bar, canvas, renderer, scene, camera, controls, play, scrub, time, loading, speed, label };
+  return { stage, bar, canvas, renderer, scene, world, camera, controls, play, scrub, time, loading, speed, label, clip, film, beside, forClip, who };
 }
 
 function loadFigure(file) {
@@ -118,7 +143,8 @@ function loadFigure(file) {
         }
       });
       gltf.scene.matrixAutoUpdate = true;
-      return { scene: gltf.scene, bones };
+      const rest = new Map([...bones].map(([n, b]) => [n, b.position.clone()]));
+      return { scene: gltf.scene, bones, rest };
     }));
   }
   return figureCache.get(file);
@@ -136,7 +162,7 @@ async function open(media) {
   media.insertBefore(ui.stage, media.querySelector('.modes'));
   media.append(ui.bar);
   ui.loading.style.display = '';
-  for (const child of [...ui.scene.children]) if (child.userData.figure) ui.scene.remove(child);
+  ui.world.clear();
   const figuresByChar = JSON.parse(media.dataset.figures);
   const meta = await fetch(`media/${slug}.motion.json`).then(r => r.json());
   const bytes = Uint8Array.from(atob(meta.data), c => c.charCodeAt(0));
@@ -146,19 +172,38 @@ async function open(media) {
   const figures = [];
   for (let c = 0; c < meta.characters.length; c++) {
     const fig = await loadFigure(figuresByChar[meta.characters[c]]);
-    fig.scene.userData.figure = true;
-    ui.scene.add(fig.scene);
+    ui.world.add(fig.scene);
+    // One model serves every technique and capture: each time it gets the build it has there.
+    const build = meta.figures?.[c];
+    fig.scene.scale.setScalar(build?.scale ?? 1);
+    fig.scene.visible = true;
+    for (const [name, bone] of fig.bones) {
+      const o = build?.offsets?.[name];
+      if (o) bone.position.fromArray(o); else bone.position.copy(fig.rest.get(name));
+    }
     figures.push({ ...fig, offset: c * perChar,
       boneObjs: meta.bones.map(n => fig.bones.get(n) || null),
       movingObjs: meta.moving.map(n => fig.bones.get(n) || null) });
   }
   current = { media, slug, meta, data, figures, stride: perChar * meta.characters.length, nb, nm,
-    phases: meta.phases.map(p => p.t) };
+    phases: meta.phases.map(p => p.t), clip: media.dataset.clip || '' };
+  ui.forClip.style.display = meta.camera ? '' : 'none';
+  ui.beside.style.display = current.clip ? '' : 'none';
+  ui.clip.dataset.mode = 'off';
+  if (current.clip) ui.clip.src = current.clip; else ui.clip.removeAttribute('src');
+  ui.who.replaceChildren(...figures.map((f, i) => {
+    const name = ['Tori', 'Uke', 'Uke 2', 'Uke 3'][i] || meta.characters[i];
+    const b = el('button', { type: 'button', class: 'on', text: name, title: `Show or hide ${name}`,
+      onclick: () => { f.scene.visible = !f.scene.visible; b.classList.toggle('on', f.scene.visible); } });
+    return b;
+  }));
   ui.loading.style.display = 'none';
   ui.scrub.max = String(meta.duration);
   state.t = 0; state.playing = false;
   setTime(0);
   frameView('side');
+  if (meta.camera) setFilm(true);
+  if (current.clip) nextClip('corner');
   ui.canvas.focus({ preventScroll: true });
   if (!running) { running = true; last = performance.now(); requestAnimationFrame(loop); }
 }
@@ -171,6 +216,7 @@ function close() {
   media.querySelectorAll('.mode').forEach(b => b.classList.toggle('on', b.dataset.mode === 'film'));
   ui.stage.remove();
   ui.bar.remove();
+  ui.clip.pause();
   current = null;
   running = false;
   state.playing = false;
@@ -209,6 +255,8 @@ function setTime(t) {
         data[k0 + 2] + (data[k1 + 2] - data[k0 + 2]) * w);
     }
   }
+  if (state.film) filmCamera();
+  syncClip();
   ui.scrub.value = String(state.t);
   ui.time.textContent = state.t.toFixed(2) + ' s';
   const chips = [...current.media.closest('.tech').querySelectorAll('.phase')];
@@ -219,11 +267,83 @@ function setTime(t) {
   if (ui.label.textContent !== name) ui.label.textContent = name;
 }
 
+// The camera where and as the clip's was at this moment. Its lens is given by its height, so the
+// stage shows the clip's whole height and as much to the sides as the stage is wide.
+function filmCamera() {
+  const { meta } = current;
+  const f = Math.min(state.t * meta.fps, meta.frames - 1);
+  const i0 = Math.floor(f), i1 = Math.min(i0 + 1, meta.frames - 1), w = f - i0;
+  const cam = meta.camera;
+  ui.camera.position.fromArray(cam.position);
+  qa.fromArray(cam.rotation[i0]); qb.fromArray(cam.rotation[i1]);
+  ui.camera.quaternion.slerpQuaternions(qa, qb, w);
+  const focal = cam.focal[i0] + (cam.focal[i1] - cam.focal[i0]) * w;
+  ui.camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(meta.clip.size[1] / 2 / focal));
+  ui.camera.updateProjectionMatrix();
+}
+
+// Look from the clip's camera, or leave it: `stay` from where it is, or back to the side view.
+function setFilm(on, stay = false) {
+  if (!current || (on && !current.meta.camera)) return;
+  state.film = on;
+  ui.film.classList.toggle('on', on);
+  if (on) {
+    if (state.mirror) { state.mirror = false; ui.world.scale.x = 1; ui.bar.querySelector('[title^="The other side"]').classList.remove('on'); }
+    filmCamera();
+    return;
+  }
+  if (ui.clip.dataset.mode === 'over') nextClip('corner');
+  if (stay) {
+    const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(ui.camera.quaternion);
+    const c = centroid(new THREE.Vector3());
+    ui.controls.target.copy(ui.camera.position).addScaledVector(ahead, Math.max(1, c.sub(ui.camera.position).dot(ahead)));
+    followFrom.copy(centroid(new THREE.Vector3()));
+  } else {
+    ui.camera.fov = 35;
+    ui.camera.updateProjectionMatrix();
+    frameView('side');
+  }
+}
+
+// The clip in the corner, over the figures (from its own camera), or away.
+function nextClip(mode) {
+  if (!current?.clip) return;
+  const order = ['off', 'corner', 'over'];
+  ui.clip.dataset.mode = mode || order[(order.indexOf(ui.clip.dataset.mode) + 1) % 3];
+  ui.beside.classList.toggle('on', ui.clip.dataset.mode !== 'off');
+  if (ui.clip.dataset.mode === 'over' && !state.film) setFilm(true);
+  placeClip();
+  syncClip();
+}
+
+function placeClip() {
+  if (!current?.clip || !ui) return;
+  const [w, h] = current.meta.clip.size;
+  const over = ui.clip.dataset.mode === 'over';
+  const height = ui.stage.clientHeight * (over ? 1 : 0.38);
+  ui.clip.style.height = height + 'px';
+  ui.clip.style.width = height * w / h + 'px';
+}
+
+function syncClip() {
+  if (!current?.clip || ui.clip.dataset.mode === 'off') { if (ui) ui.clip.pause(); return; }
+  const v = ui.clip;
+  if (state.playing) {
+    if (v.playbackRate !== state.speed) v.playbackRate = state.speed;
+    if (v.paused) v.play().catch(() => {});
+    if (Math.abs(v.currentTime - state.t) > 0.08 && !v.seeking) v.currentTime = state.t;
+  } else {
+    if (!v.paused) v.pause();
+    if (Math.abs(v.currentTime - state.t) > 0.01 && !v.seeking) v.currentTime = state.t;
+  }
+}
+
 function centroid(out) {
   out.set(0, 0, 0);
   if (!current) return out;
   for (const fig of current.figures) out.add(fig.scene.position);
   out.multiplyScalar(1 / current.figures.length);
+  out.x *= state.mirror ? -1 : 1;
   out.y = 0.9;
   return out;
 }
@@ -231,12 +351,15 @@ function centroid(out) {
 // The camera for a named view, framing where the figures go over the whole technique.
 function frameView(kind) {
   if (!current) return;
+  if (state.film) { state.film = false; ui.film.classList.remove('on'); if (ui.clip.dataset.mode === 'over') nextClip('corner'); }
+  if (ui.camera.fov !== 35) { ui.camera.fov = 35; ui.camera.updateProjectionMatrix(); }
   const { meta, data, stride } = current;
+  const sx = state.mirror ? -1 : 1;
   const pts = [];
   for (let f = 0; f < meta.frames; f += 3)
     for (const fig of current.figures) {
       const o = 4 + f * stride + fig.offset;
-      pts.push(new THREE.Vector3(data[o], 0, data[o + 2]));
+      pts.push(new THREE.Vector3(sx * data[o], 0, data[o + 2]));
     }
   const box = new THREE.Box3().setFromPoints(pts);
   const mid = box.getCenter(new THREE.Vector3());
@@ -251,6 +374,7 @@ function frameView(kind) {
     const q = new THREE.Quaternion().fromArray(data, current.figures[0].offset + o + 3);
     along = new THREE.Vector3(0, 0, 1).applyQuaternion(q).setY(0);
   }
+  along.x *= sx;
   if (along.lengthSq() < 1e-6) along.set(0, 0, 1);
   along.normalize();
   const side = new THREE.Vector3(along.z, 0, -along.x);
@@ -298,9 +422,9 @@ function loop(now) {
   last = now;
   if (current && state.playing) {
     setTime(state.t + dt * state.speed);
-    if (state.t >= current.meta.duration) state.playing = false;
+    if (state.t >= current.meta.duration) { state.playing = false; syncClip(); }
   }
-  if (current && state.follow) {
+  if (current && state.follow && !state.film) {
     centroid(here);
     const d = here.clone().sub(followFrom);
     ui.controls.target.add(d);
@@ -309,7 +433,7 @@ function loop(now) {
   }
   if (ui) {
     ui.play.textContent = state.playing ? '❚❚' : '▶';
-    ui.controls.update();
+    if (!state.film) ui.controls.update();
     ui.renderer.render(ui.scene, ui.camera);
   }
   requestAnimationFrame(loop);
@@ -330,7 +454,7 @@ function orbit(yawDeg, pitchDeg, dist) {
   ui.controls.update();
 }
 
-window.kamaeViewer = { open, close, seek: t => { state.playing = false; setTime(t); }, orbit, frameView };
+window.kamaeViewer = { open, close, seek: t => { state.playing = false; setTime(t); }, orbit, frameView, film: setFilm, clip: nextClip };
 
 for (const media of document.querySelectorAll('.media[data-figures]')) {
   for (const b of media.querySelectorAll('.mode')) {

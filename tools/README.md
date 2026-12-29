@@ -38,3 +38,9 @@ a GLB with skins. Body proportions can be changed through `macro_detail_dict` in
   poses, a sequence, stills, a contact sheet and an MP4; see `docs/technique-scripts.md`.
 - `video_frames.sh` — a video as time-stamped contact sheets to read; see
   `docs/video-to-technique.md`.
+
+## Capture from video
+
+`capture.py` runs a recipe (`captures/recipes/*.json`) through `mocap/`: `capture.py` (what each frame shows; slow),
+`solve.py` (one movement of it), `overlay.py` (it, over the clip). `rig.py` is Kamae's skeleton and skin in
+numpy, `camera.py` how the camera turned, `models.py` the models and where they come from. See `docs/video-capture.md`.

@@ -1,0 +1,16 @@
+{
+ "name": "Iriminage",
+ "source": "Marc Bordier (Tori) and Xavier Valera (Uke), archive.org/details/AikidoTechniquesIrimiNage, CC BY-NC 2.5",
+ "clip": "iriminage.mpg",
+ "fps": 12.5,
+ "people": [[340, 250], [270, 200]],
+ "at": [
+  "0.96 uke 293,140,388,405", "1.28 uke 300,116,398,412", "1.28 tori 210,130,330,422", "1.6 tori 241,143,347,417",
+  "1.6 uke 294,130,456,395", "1.92 tori 246,150,338,402", "1.92 uke 310,146,419,386", "2.24 uke 234,200,398,380",
+  "2.56 uke 198,190,356,328", "2.88 uke 230,200,382,332", "3.2 uke 251,248,440,343", "3.52 uke 340,260,472,348",
+  "3.84 uke 360,235,476,349", "4.16 uke 372,215,470,342", "4.48 uke 335,160,435,353", "4.8 uke 341,160,434,358",
+  "5.12 uke 323,140,426,363"
+ ],
+ "phases": [[0, "Attack"], [0.9, "Irimi"], [1.3, "Kuzushi"], [1.9, "Kake"], [2.6, "Ukemi"], [4.5, "Rising"]],
+ "uke_hakama": true
+}

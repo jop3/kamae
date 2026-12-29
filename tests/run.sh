@@ -24,6 +24,11 @@ for t in tests/test_*.gd; do
   echo "== $t"
   check "^(PASS|FAIL|RESULT)|SCRIPT ERROR" run "$GODOT" --headless -s "$t"
 done
+if python3 -c "import numpy, scipy, cv2" 2>/dev/null; then
+  echo "== tests/test_mocap.py"; check "^(PASS|FAIL|RESULT)" run python3 tests/test_mocap.py
+else
+  echo "== tests/test_mocap.py not run: needs numpy, scipy and OpenCV (tools/mocap/requirements.txt)"
+fi
 RUN="$GODOT"; if [ -z "${DISPLAY:-}" ] && command -v xvfb-run >/dev/null; then RUN="xvfb-run -a $GODOT"; fi
 echo "== rendered stills"
 rm -f tests/out/m1_flat.png tests/out/m1_transparent.png   # a render that fails must not pass on the last run's

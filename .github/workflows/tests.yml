@@ -11,6 +11,7 @@ jobs:
           unzip -q godot.zip
           chmod +x Godot_v4.6-stable_linux.x86_64
           sudo apt-get update && sudo apt-get install -y xvfb ffmpeg
+          pip install numpy scipy opencv-python-headless
       - name: Run tests
         run: GODOT=$PWD/Godot_v4.6-stable_linux.x86_64 tests/run.sh
       - uses: actions/upload-artifact@v4

@@ -1,3 +1,5 @@
+> Superseded by `tools/capture.py` (`docs/video-capture.md`). Kept because `imports/` was made with it.
+
 # Video → pose JSON pipeline
 
 Four scripts, run in order, per technique clip.

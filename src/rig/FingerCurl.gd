@@ -417,7 +417,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 					var angle := 0.0
 					if not is_zero_approx(amount):
 						angle += deg_to_rad(FULL_CURL_DEG) * amount * SEGMENT_WEIGHT[i] * scale
-					if finger != "Thumb" and segments[i] == "Distal":
+					if finger != "Thumb" and segments[i] == "Distal" and not (rig and rig.as_captured):
 						angle += DIP_FOLLOWS_PIP * pip_authored_flex
 					if not is_zero_approx(angle):
 						q = q * Quaternion(_axes[bone], angle)

@@ -129,7 +129,7 @@ static func _assemble(scene: PosingScene, director: GripDirector, camera, name: 
 		var fingers := {}
 		for side in FingerCurl.SIDES:
 			fingers[side] = rig.fingers.curls[side].duplicate()
-		characters.append({
+		var entry := {
 			"id": rig.character_id,
 			"name": rig.display_name,
 			"role": rig.role,
@@ -144,7 +144,14 @@ static func _assemble(scene: PosingScene, director: GripDirector, camera, name: 
 			"ik": ik,
 			"fingers": fingers,
 			"fall": rig.fall.duplicate(),
-		})
+		}
+		if rig.as_captured:
+			entry["captured"] = true
+		if not rig.proportions.is_empty():
+			entry["proportions"] = {}
+			for bone in rig.proportions:
+				entry["proportions"][bone] = vec_to_array(rig.proportions[bone])
+		characters.append(entry)
 	var grips := []
 	if director:
 		for grip in director.grips:
@@ -254,10 +261,12 @@ static func apply(data: Dictionary, scene: PosingScene, director: GripDirector, 
 		director.rebuild()
 
 
-## The clothes and looks a saved figure has.
+## The clothes, looks and build a saved figure has.
 static func dress(rig: CharacterRig, c: Dictionary) -> void:
 	rig.set_gi_visible(c.get("gi", false))
 	rig.set_hakama_visible(c.get("hakama", false))   # absent from files older than the hakama
+	rig.set_proportions(c.get("proportions", {}))
+	rig.set_as_captured(c.get("captured", false))
 	# A file written before the realistic figures keeps the look the scene gave this figure.
 	if c.get("appearance") is Dictionary:
 		rig.set_appearance(c["appearance"])

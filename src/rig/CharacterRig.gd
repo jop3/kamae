@@ -62,6 +62,11 @@ var keep_on_mat := false
 ## "t": 0..1}, empty when it is not falling. Saved with the pose; a blend between two poses
 ## of one fall follows the fall's own course between them (PoseBlend, Ukemi.blend_fall).
 var fall := {}
+## A filmed person's own proportions: bone -> its position in its parent, metres. Empty for the
+## mannequin's. Saved with the pose.
+var proportions := {}
+## The figure shows what it is given, past what the joints allow: a pose taken from a video.
+var as_captured := false
 
 ## The four IK-able chains, in the order their nodes are added to the skeleton.
 const LIMB_CHAINS := [
@@ -174,6 +179,27 @@ func put_arm_first(key: String) -> void:
 	for node in [first.ik, first.twist, first.hand_orient, arm_bridge, second.ik, second.twist, second.hand_orient]:
 		skeleton.move_child(node, i)
 		i += 1
+
+
+## Gives the figure a person's bone lengths ({bone: Vector3 or [x, y, z]}), or with {} its own back.
+func set_proportions(p: Dictionary) -> void:
+	if p.is_empty() and proportions.is_empty():
+		return
+	proportions = {}
+	for i in skeleton.get_bone_count():
+		var bone := skeleton.get_bone_name(i)
+		var at: Vector3 = skeleton.get_bone_rest(i).origin
+		if p.has(bone):
+			at = p[bone] if p[bone] is Vector3 else Vector3(p[bone][0], p[bone][1], p[bone][2])
+			proportions[bone] = at
+		skeleton.set_bone_pose_position(i, at)
+
+
+## What was filmed is shown as filmed: no joint limits, no shoulder rhythm added on top.
+func set_as_captured(on: bool) -> void:
+	as_captured = on
+	joint_limits.enabled = not on
+	girdle.enabled = not on
 
 
 func set_limb_mode(limb_key: String, mode: int) -> void:
