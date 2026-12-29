@@ -64,6 +64,14 @@ func stage(scene: PosingScene, director: GripDirector, controller: PoseControlle
 			"gi": true, "hakama": bool(figures[i].get("hakama", i == 0)), "appearance": Palette.appearance_for_index(i),
 			"captured": true, "proportions": _proportions(i)})
 	PoseFile.apply({"characters": chars}, scene, director, controller)
+	# Whatever the figures were doing before: limbs in IK and curled fingers are not in the capture.
+	for id in characters:
+		var rig := scene.get_character(id)
+		for key in rig.limbs:
+			rig.set_limb_mode(key, Limb.Mode.FK)
+		for side in FingerCurl.SIDES:
+			for finger in FingerCurl.FINGERS:
+				rig.fingers.set_curl(side, finger, 0.0)
 
 
 ## Bone positions in their parents, in metres: the person's proportions at the person's size.

@@ -1024,14 +1024,13 @@ func _build_captures(vb: VBoxContainer) -> void:
 	vb.add_child(_cap_files)
 	var row := HBoxContainer.new(); vb.add_child(row)
 	var load_btn := Button.new(); load_btn.text = "Load"; load_btn.pressed.connect(_on_load_capture_pressed); row.add_child(load_btn)
-	for b in [["|<", -1, "One frame back"], ["Play", 0, ""], ["Pause", 2, ""], [">|", 1, "One frame on"]]:
+	var do := func(what: Callable) -> void:
+		if player: player.pause()
+		what.call()
+	for b in [["|<", captures.step.bind(-1), "One frame back"], ["Play", captures.play, ""],
+			["Pause", func(): captures.playing = false, ""], [">|", captures.step.bind(1), "One frame on"]]:
 		var btn := Button.new(); btn.text = b[0]; btn.tooltip_text = b[2]
-		btn.pressed.connect(func():
-			if player: player.pause()
-			match b[1]:
-				0: captures.play()
-				2: captures.playing = false
-				_: captures.step(b[1]))
+		btn.pressed.connect(do.bind(b[1]))
 		row.add_child(btn)
 	_cap_time = Label.new(); _cap_time.text = "0.00 s"; row.add_child(_cap_time)
 	_cap_scrub = HSlider.new(); _cap_scrub.step = 0.001; _cap_scrub.max_value = 1.0

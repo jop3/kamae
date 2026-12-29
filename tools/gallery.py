@@ -267,7 +267,9 @@ def page(items, captures=()):
         count = f"{len(captures)} from video" + (" · " + count if items else "")
     cards.insert(0, capture_cards(captures))
     viewer = open(os.path.join(ROOT, "tools", "viewer.js")).read()
-    return (TEMPLATE.replace("{{COUNT}}", count).replace("{{INDEX}}", index).replace("{{CARDS}}", "".join(cards))
+    about = ("<p>Those from video move as the people in the clip did, frame by frame. In 3D, look from the clip's own camera "
+             "with the clip laid over the figures, or from anywhere else.</p>\n    ") if captures else ""
+    return (TEMPLATE.replace("{{COUNT}}", count).replace("{{ABOUT_CAPTURES}}", about).replace("{{INDEX}}", index).replace("{{CARDS}}", "".join(cards))
             .replace("{{VIEWER_JS}}", viewer))
 
 
@@ -364,7 +366,7 @@ footer { padding-top: 24px; font-size: 13px; color: var(--muted); max-width: 70c
   <header>
     <p class="kicker">Kamae · {{COUNT}}</p>
     <h1>Technique library</h1>
-    <p>Each technique is a short script of moves, built into poses and filmed by the Kamae posing engine. Tori wears the hakama, Uke the gi with the coloured belt. The falls come first: every kind of ukemi the techniques use, Uke on his own. Click a phase to jump the video to it. Switch a technique to 3D to walk round it: drag to turn the view, scroll or pinch to zoom, right-drag or two fingers to move it, and play it as slowly as you like or a frame at a time, forward and back.</p>
+    {{ABOUT_CAPTURES}}<p>Each technique is a short script of moves, built into poses and filmed by the Kamae posing engine. Tori wears the hakama, Uke the gi with the coloured belt. The falls come first: every kind of ukemi the techniques use, Uke on his own. Click a phase to jump the video to it. Switch a technique to 3D to walk round it: drag to turn the view, scroll or pinch to zoom, right-drag or two fingers to move it, and play it as slowly as you like or a frame at a time, forward and back.</p>
     <nav aria-label="Techniques"><ul>{{INDEX}}</ul></nav>
   </header>
   {{CARDS}}

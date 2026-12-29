@@ -118,6 +118,8 @@ func _initialize() -> void:
 	var c := Capture.load(out.path_join("made_up.json"))
 	check(c != null and c.frames == FRAMES, "the capture loads")
 	scene.add_character("uke2", "Uke 2", "Uke")
+	scene.get_character("tori").set_limb_mode("RightArm", Limb.Mode.IK)   # left over from posing
+	scene.get_character("tori").fingers.set_curl("Right", "Index", 0.8)
 	player.open(c)
 	await frames()
 	check(scene.characters.size() == 2 and scene.get_character("tori").hakama_visible and not scene.get_character("uke1").hakama_visible, "its figures and no others, dressed")

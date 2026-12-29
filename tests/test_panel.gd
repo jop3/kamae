@@ -82,6 +82,7 @@ func _initialize() -> void:
 	await _clicks()
 	await _grips()
 	await _figures()
+	await _capture()
 	remove([pose, seq])
 	print("RESULT %s" % ("ok" if failed == 0 else "%d failed" % failed))
 	quit(1 if failed else 0)
@@ -273,3 +274,41 @@ func _figures() -> void:
 	check(done[0], "a pose is saved with a figure hidden")
 	scene.get_character("uke1").visible = true
 	await frames()
+
+
+## A capture as small as they come, opened in the panel, stepped with its buttons and played.
+func _capture() -> void:
+	var sk: Skeleton3D = scene.characters[0].skeleton
+	var names := []
+	var rest := []
+	for i in sk.get_bone_count():
+		names.append(sk.get_bone_name(i))
+		var q := sk.get_bone_rest(i).basis.get_rotation_quaternion()
+		rest.append_array([q.x, q.y, q.z, q.w])
+	var data := PackedFloat32Array([10.0, 6, 1, names.size()])
+	for f in 6:
+		data.append_array([0.1 * f, 0, 0, 0, 0, 0, 1])
+		data.append_array(rest)
+		data.append_array([0, 0.9, 0])
+	var path := "user://zz_capture.json"
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"format": 1, "kind": "capture", "name": "zz", "fps": 10, "frames": 6, "characters": ["tori"],
+		"figures": [{"scale": 1.0, "hakama": true, "offsets": {}}], "bones": names, "moving": ["Hips"],
+		"data": Marshalls.raw_to_base64(data.to_byte_array())}))
+	file.close()
+	panel.open_capture(path)
+	await frames()
+	check(scene.characters.size() == 1 and m.captures.on_stage(), "a capture opened in the panel takes the stage")
+	button(panel, ">|").pressed.emit()
+	await frames()
+	check(absf(m.captures.time - 0.1) < 1e-6 and absf(panel._cap_scrub.value - 0.1) < 1e-3, "its buttons go a frame at a time, and the slider with them")
+	panel._cap_scrub.value = 0.3
+	await frames()
+	check(absf(scene.get_character("tori").bone_world_transform("Hips").origin.x - 0.3) < 0.002, "the slider moves the figures")
+	m.captures.play()
+	for i in 600:
+		if not m.captures.playing:
+			break
+		await frames(1)
+	check(absf(m.captures.time - 0.5) < 1e-3, "it plays to its end")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

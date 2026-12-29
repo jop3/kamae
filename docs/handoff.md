@@ -14,7 +14,8 @@ where the work stands, how to run it, and what the next session should pick up.
 | … | one branch per session since; each session's section below names what it did | merged |
 | `claude/continuing-work-g2k02k` | the fist rule in every search, every weapon hold clear (2026-09-16 below) | PR #10 merged |
 | `claude/handoff-check-wxx58t` | the fit keeps a hand's hold, fists close on the shaft (2026-09-16, afternoon and evening) | merged into the next branch on 2026-10-31 |
-| `claude/aikido-technique-animation-ttq5iv` | realistic people, the hakama, technique scripts, techniques from video, falls on the mat (2026-10-31 below) | this branch |
+| `claude/aikido-technique-animation-ttq5iv` | realistic people, the hakama, technique scripts, techniques from video, falls on the mat (2026-10-31 below) | PR #14 merged |
+| `claude/loving-curie-uqvxyx` | movements captured from video frame by frame, a dozen bugs fixed (2026-12-29 below) | this branch |
 
 Milestones done: **M0** project and character, **M1** click-to-select FK posing with a gizmo and PNG
 export, **M2** IK arms and legs with finger curls, **M3** grip attachments. Next up is **M3W**
@@ -1770,3 +1771,25 @@ most 3.1 cm deep (yokomenuchi shihonage 38, ushiro ryotedori kotegaeshi 12, shom
 tenkan kokyunage 1 — was 11). On the committed library `check_motion`, `check_floor`, `test_m5`
 and `check_smooth` pass with nothing added to `OUTSTANDING`. The library page (gallery, with the
 3D view) was regenerated and published; the figures' files did not change.
+
+## 2026-12-29: movements from video, frame by frame
+
+The aim is many clips in the tool, as filmed. A script written after a clip cannot get there: the motion
+between its phases is made up. So a clip is now captured (`docs/video-capture.md`): `tools/capture.py` runs a
+recipe, `tools/mocap/` does the work, `Capture.gd`/`CapturePlayer.gd` show it, the gallery's 3D view lays it over the clip.
+
+What is known of how good it is, from `captures/recipes/iriminage.json` (a dark, 640-pixel clip, Uke hidden behind Tori
+through the fall):
+
+- Tori lies on the picture to 1.2 % of body height (median), Uke to 2.6 %. That is against the body model's own reading of
+  each frame, not against measured truth; nothing here has been compared with a marker or multi-camera capture.
+- **Uke's fall, 2.2–3.4 s, is wrong in detail.** The model reads Tori's body for Uke's when Tori stands in front, so 16 frames
+  are guessed from those around them. Painting Tori out in grey did not help. Painting in the empty room, put
+  together from the clip's other frames with the known camera turn, did in one of four frames tried; a real person mask
+  (a segmentation model) in place of the crude one is the thing to try next.
+
+Next, in order of worth: a person mask for hidden frames; two cameras of the same technique solved together, which
+would also settle depth; a jo or bokken as a line fitted between the hands (open-gym-tracker's `bar_tracker.py` finds a
+barbell by its ridge, the same idea); finding cuts in a long clip and making a recipe for each.
+
+Captures (`captures/*.json`) are derived from other people's clips: check the licence before committing one.
