@@ -167,9 +167,28 @@ def translation(P, uv, f, c):
     return np.linalg.lstsq(A, b, rcond=None)[0]
 
 
-def level(feet, upright):
+def kneeling(pts, rough):
+    """The shins (knee to toes) lying on the mat in one frame, and the points they lie on it with.
+    pts [127,3], y down; rough: about up."""
+    shins, on = [], []
+    deepest = (pts[1:] @ rough).min()     # joint 0 is the model's origin, not in the body
+    for hip, knee, toes in ((2, 3, 8), (18, 19, 24)):
+        shin = pts[toes] - pts[knee]
+        flat = abs(shin @ rough) < 0.42 * np.linalg.norm(shin)
+        if flat and (pts[hip] - pts[knee]) @ rough > 0.05 and (pts[[knee, toes]] @ rough).min() - deepest < 0.15:
+            shins.append(shin)
+            on += [pts[knee], pts[toes]]
+    if len(shins) == 2:
+        shins.append(on[2] - on[0])
+    return shins, on
+
+
+def level(feet, upright, flat=(), tilt=None):
     """The up direction and the camera's height over the mat (in the first frame's camera axes, y
-    down). `feet` are points that ought to be on the mat, `upright` the directions of people standing."""
+    down). `feet` are points that ought to be on the mat, `upright` the directions of people standing,
+    `flat` lines that lie along the mat (the shins of people kneeling)."""
+    flat = np.array(flat).reshape(-1, 3)
+    flat = flat / np.linalg.norm(flat, axis=1, keepdims=True)
     lean = np.median(upright, axis=0) if len(upright) else np.array([0, -1.0, 0])
     lean /= np.linalg.norm(lean)
 
@@ -178,13 +197,21 @@ def level(feet, upright):
 
     def cost(x):
         n = up(x)
-        r = [(feet @ n + x[2]) / 0.06 / np.sqrt(len(feet)) * 6,
+        z = (feet @ n + x[2]) / 0.06 / np.sqrt(len(feet)) * 6
+        r = [np.sign(z) * np.sqrt(2 * (np.sqrt(1 + z ** 2) - 1)),       # a foot in the air counts for less
              [np.arccos(np.clip(n @ lean, -1, 1)) / np.radians(6), x[1] / np.radians(4)]]
+        if not len(upright):
+            # Three weak clues: shins lie along the mat (the body model tilts them by some degrees, all
+            # the same way, so many of them are no surer than a few), and people film from about here.
+            r += [flat @ n / np.sin(np.radians(12)) / np.sqrt(max(len(flat), 1)), [(x[2] - 1.4) / 0.35]]
         return np.concatenate(r)
     pitch = np.arctan2(-lean[2], -lean[1])
     x0 = [pitch, 0.0, 0.0]
     x0[2] = -np.median(feet @ up(x0))
-    x = least_squares(cost, x0, loss="soft_l1").x
+    x = least_squares(cost, x0).x
+    if tilt is not None:
+        x[0] = np.radians(tilt)
+        x[2] = -np.median(feet @ up(x))
     return up(x), x[2]
 
 
@@ -287,6 +314,7 @@ def main():
     ap.add_argument("--swap-at", type=float, action="append", metavar="SECONDS",
                     help="the figures change places from here on: overrules what was worked out (repeat; -1 for never)")
     ap.add_argument("--uke-hakama", action="store_true", help="Uke wears a hakama too")
+    ap.add_argument("--tilt", type=float, help="degrees the camera looks down in the first frame, when you know better")
     ap.add_argument("--fps", type=float, default=30.0)
     ap.add_argument("--smooth", type=float, default=5.0, help="Hz; lower is smoother, 3 for a slow clip, 8 for a fast one")
     ap.add_argument("--phase", action="append", default=[], help='"SECONDS NAME", seconds from the start of the capture')
@@ -339,7 +367,7 @@ def main():
 
     # Up and the mat.
     Rc = d["R"]
-    feet, upright = [], []
+    feet, upright, flat, knees = [], [], [], []
     for p, q in enumerate(people):
         cam = q["pos"] @ FLIP
         t0 = np.array([translation(cam[t][SEEN], q["seen"][t][SEEN], d["focal"][t], c) for t in range(n)])
@@ -356,10 +384,17 @@ def main():
                 upright.append(axis)
                 foot = pts[[8, 24]]
                 feet.append(foot[np.argmax(foot[:, 1])])
-    if len(feet) < 5:
+            else:
+                shins, on = kneeling(pts, np.array([0, -1.0, 0]))
+                flat += shins
+                knees += on
+    if len(upright) < 5 and len(flat) >= 5:
+        print("nobody stands in this clip: the mat's tilt is a guess, from the shins of those kneeling (--tilt)")
+        feet, upright = knees, []
+    elif len(feet) < 5:
         print("nobody stands in this clip: the camera is taken to be level")
-        feet = [q["cam0"][t][:, :][np.argmax(q["cam0"][t][:, 1])] + q["t0"][t] for q in people for t in range(n)]
-    up, h = level(np.array(feet), np.array(upright))
+        feet = [q["cam0"][t][1:][np.argmax(q["cam0"][t][1:, 1])] + q["t0"][t] for q in people for t in range(n)]
+    up, h = level(np.array(feet), np.array(upright), flat, a.tilt)
     fwd = np.array([0, 0, 1.0]); fwd -= up * (fwd @ up); fwd /= np.linalg.norm(fwd)
     # World axes: y up, the camera looking along -z, x to its right: rows are the world's axes seen
     # from the first camera.

@@ -88,6 +88,30 @@ def test_level():
     check(np.degrees(np.arccos(np.clip(n @ up, -1, 1))) < 1.0 and abs(h - 1.5) < 0.05, "up and the camera's height come from feet and people standing")
 
 
+def test_kneeling():
+    """Two people sitting in seiza, the camera looking 12 degrees down: the shins say so, though they
+    are not trusted alone."""
+    rng = np.random.default_rng(5)
+    up = Rot.from_euler("x", 12, degrees=True).apply([0, -1.0, 0])
+    side = np.array([1.0, 0, 0]); away = np.cross(side, up)
+    shins, on = [], []
+    for k in range(60):
+        a = rng.uniform(0, 2 * np.pi)
+        f = np.cos(a) * side + np.sin(a) * away; g = np.cross(up, f)
+        base = -1.4 * up + 5 * away + rng.normal(0, 0.05, 3)
+        pts = np.tile(base + 0.5 * up, (127, 1))
+        for (hip, knee, toes), s in (((2, 3, 8), 0.1), ((18, 19, 24), -0.1)):
+            pts[hip] = base + s * g + 0.25 * up
+            pts[knee] = base + s * g + 0.4 * f + rng.normal(0, 0.02, 3)
+            pts[toes] = base + s * g + rng.normal(0, 0.02, 3)
+        pts[0] = base - 0.5 * up      # the model's origin, under the mat
+        x, y = solve.kneeling(pts, np.array([0, -1.0, 0]))
+        shins += x; on += y
+    got, h = solve.level(np.array(on), np.array([]), shins)
+    off = np.degrees(np.arccos(np.clip(got @ up, -1, 1)))
+    check(len(shins) > 100 and off < 5 and abs(h - 1.4) < 0.4, "kneeling people level the mat (%.1f deg, %.2f m)" % (off, h))
+
+
 def test_place():
     """Someone walks and stops; the picture is a few pixels off and the first guess a hand's breadth."""
     fps, T = 15.0, 45

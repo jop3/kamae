@@ -1788,7 +1788,11 @@ through the fall):
   together from the clip's other frames with the known camera turn, did in one of four frames tried; a real person mask
   (a segmentation model) in place of the crude one is the thing to try next.
 
-Next, in order of worth: a person mask for hidden frames; two cameras of the same technique solved together, which
+`captures/recipes/suwariwaza.json` (sharp, both kneeling, nobody hidden) needed no box by hand and its poses look right,
+grips included, but with nobody standing the camera's tilt is a guess (`tilt` in the recipe overrules it), and the body
+model misjudges a crouched person's size by about 10 %, so Uke lies several % of body height off the picture.
+
+Next, in order of worth: the mat's tilt from its own edges in the picture; a person mask for hidden frames; two cameras of the same technique solved together, which
 would also settle depth; a jo or bokken as a line fitted between the hands (open-gym-tracker's `bar_tracker.py` finds a
 barbell by its ridge, the same idea); finding cuts in a long clip and making a recipe for each.
 

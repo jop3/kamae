@@ -66,6 +66,8 @@ movements that are known; `tests/test_capture.gd` holds the tool to the file, bo
 - **Depth is weaker than the picture.** Seen from the clip's camera the figures match it; how far
   they are apart along the line of sight is worked out from size and the mat, and can be 10–30 cm off.
   The lens is guessed unless `focal` is given.
+- **Techniques on the knees are placed less surely.** Standing people say which way is up; kneeling ones hardly do,
+  so the camera's tilt is then a guess. If the figures float, sink or drift apart in depth, give `tilt`.
 - **A hidden limb is a guess**, a likely one. The solve's report says how many frames it had to guess.
 - **Grips are near, not exact**: fingers come from a body model at this size of picture. For a handout,
   make poses and attach the grip.
