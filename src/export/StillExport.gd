@@ -16,7 +16,9 @@ static func slugify(text: String) -> String:
 		elif not last_us:
 			out += "_"
 			last_us = true
-	return out.trim_prefix("_").trim_suffix("_")
+	var slug := out.trim_prefix("_").trim_suffix("_")
+	# A name with no letter a file can carry ("合気道") still gets a file of its own.
+	return slug if slug != "" or text.strip_edges() == "" else "namn_%08x" % text.strip_edges().hash()
 
 
 ## Captures the 3D world seen by `viewport`'s camera to `path` at OUTPUT_SIZE, rendered at

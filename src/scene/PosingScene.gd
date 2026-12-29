@@ -80,7 +80,7 @@ func get_character(id: String) -> CharacterRig:
 
 func next_free_id(prefix: String) -> String:
 	var n := 1
-	while get_character("%s%d" % [prefix, n]) != null:
+	while get_character("%s%d" % [prefix, n]) != null or get_weapon("%s%d" % [prefix, n]) != null:
 		n += 1
 	return "%s%d" % [prefix, n]
 

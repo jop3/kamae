@@ -143,9 +143,15 @@ func _process(_delta: float) -> void:
 		return
 	if OS.is_process_running(_pid):
 		return
+	var crashed := OS.get_process_exit_code(_pid) != 0
 	_pid = -1
 	var job := _job
 	_job = {}
+	if crashed:
+		job["ok"] = false
+		job["message"] = "The render stopped with an error; nothing new was written"
+		finished.emit(job)
+		return
 	if job.get("stills_only", false):
 		job["stills"] = _list_pngs(job["out_dir"], job["slug"])
 		job["ok"] = not job["stills"].is_empty()

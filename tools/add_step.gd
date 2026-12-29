@@ -73,6 +73,10 @@ func _initialize() -> void:
 	var data: Dictionary = await PoseFile.capture_baked(scene, director, cam, name)
 	var pose_slug := PoseFile.slugify(name)
 	var pose_path := poses_dir.path_join(pose_slug + ".json")
+	if FileAccess.file_exists(pose_path):
+		push_error("%s exists already: give the new pose another --name" % pose_path)
+		quit(1)
+		return
 	if PoseFile.save(pose_path, data) != OK:
 		push_error("Could not write %s" % pose_path)
 		quit(1)

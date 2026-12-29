@@ -200,11 +200,7 @@ static func apply(data: Dictionary, scene: PosingScene, director: GripDirector, 
 		# Which fall the figure is in, and how far through it (Ukemi): what a blend into or out
 		# of this pose follows. Absent from files written before it, and for anyone on their feet.
 		rig.fall = c.get("fall", {}) if c.get("fall") is Dictionary else {}
-		rig.set_gi_visible(c.get("gi", false))
-		rig.set_hakama_visible(c.get("hakama", false))   # absent from files older than the hakama
-		# A file written before the realistic figures keeps the look the scene gave this figure.
-		if c.get("appearance") is Dictionary:
-			rig.set_appearance(c["appearance"])
+		dress(rig, c)
 		var root: Dictionary = c.get("root", {})
 		rig.position = array_to_vec(root.get("pos", [0, 0, 0]))
 		# pitch and roll arrived after the first poses were written; a file without them is upright.
@@ -256,6 +252,15 @@ static func apply(data: Dictionary, scene: PosingScene, director: GripDirector, 
 		# Holds were set behind the director's back; with no grips to add nothing else would
 		# reconnect it to the holder's skeleton and the weapon would stay where it was loaded.
 		director.rebuild()
+
+
+## The clothes and looks a saved figure has.
+static func dress(rig: CharacterRig, c: Dictionary) -> void:
+	rig.set_gi_visible(c.get("gi", false))
+	rig.set_hakama_visible(c.get("hakama", false))   # absent from files older than the hakama
+	# A file written before the realistic figures keeps the look the scene gave this figure.
+	if c.get("appearance") is Dictionary:
+		rig.set_appearance(c["appearance"])
 
 
 # ---------------------------------------------------------------- files

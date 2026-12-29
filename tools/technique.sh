@@ -10,15 +10,21 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 GODOT="${GODOT:-godot}"
 script="$1"; shift || true
+# File names as StillExport.slugify makes them: an accent comes off its letter.
+slugify() { python3 -c "
+import re,sys
+t=sys.argv[1].lower()
+for a,b in zip('åäöéü','aaoeu'): t=t.replace(a,b)
+print(re.sub(r'[^a-z0-9]+','_',t).strip('_'))" "$1"; }
 video=1; [ "${1:-}" = "--no-video" ] && video=0
 RUN="$GODOT"; if [ -z "${DISPLAY:-}" ] && command -v xvfb-run >/dev/null; then RUN="xvfb-run -a $GODOT"; fi
 mkdir -p techniques/build && touch techniques/build/.gdignore
 timeout 120 "$GODOT" --headless --import >/dev/null 2>&1 || true
 if [ "${SKIP_BUILD:-0}" = 1 ]; then   # re-render (or compare) what was built last time
-  slug=$(python3 -c "import json,re,sys; print(re.sub(r'[^a-z0-9]+','_',json.load(open(sys.argv[1]))['name'].lower()).strip('_'))" "$script")
+  slug=$(slugify "$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['name'])" "$script")")
   out="$PWD/techniques/build/$slug/sequences/$slug.json"
 else
-  out=$(timeout 600 "$GODOT" --headless -s tools/build_technique.gd -- "$PWD/$script" 2>&1 | tee /dev/stderr | sed -n 's/^sequence: //p' | tail -1)
+  out=$(timeout 600 "$GODOT" --headless -s tools/build_technique.gd -- "$PWD/$script" 2>&1 | tee /dev/stderr | sed -n 's/^sequence: //p' | tail -1) || true
 fi
 [ -n "$out" ] || { echo "build failed" >&2; exit 1; }
 dir=$(dirname "$(dirname "$out")"); slug=$(basename "$out" .json)
@@ -80,15 +86,15 @@ fi
 # render for each phase: the check that a technique built from a video matches it.
 if [ -n "${REF_VIDEO:-}" ] && command -v ffmpeg >/dev/null; then
   mkdir -p "$dir/compare"; args=(); n=0
-  while read -r name t; do
-    p=$(python3 -c "import sys,re; print(re.sub(r'[^a-z0-9]+','_',sys.argv[1].lower()).strip('_'))" "$name")
+  while IFS=$'\t' read -r name t; do
+    p=$(slugify "$name")
     ffmpeg -nostdin -v error -y -ss "$t" -i "$REF_VIDEO" -frames:v 1 -vf "scale=640:-2" "$dir/compare/ref_$p.png"
     still="$dir/stills/${slug}_${p}_side.png"; [ -f "$dir/stills/${slug}_${p}_view.png" ] && still="$dir/stills/${slug}_${p}_view.png"
     args+=(-i "$dir/compare/ref_$p.png" -i "$still"); n=$((n+1))
   done < <(python3 -c "
 import json,sys
 for ph in json.load(open(sys.argv[1])).get('phases',[]):
-    if 'ref' in ph and ph.get('save',True): print(ph['name'], ph['ref'])" "$script")
+    if 'ref' in ph and ph.get('save',True): print(ph['name'], ph['ref'], sep='\t')" "$script")
   if [ "$n" -gt 0 ]; then
     filter=""; for i in $(seq 0 $((n-1))); do
       filter+="[$((2*i)):v]scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:-1:-1[a$i];[$((2*i+1)):v]scale=640:360[b$i];[a$i][b$i]hstack[r$i];"; done

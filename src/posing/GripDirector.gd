@@ -36,18 +36,56 @@ func setup(posing_scene: PosingScene, pose_controller: PoseController) -> void:
 
 ## Attaches a hand to a target, freezing the hand exactly where it is now.
 func attach(gripper: CharacterRig, hand: String, target: GripTarget) -> Grip:
+	var before := _arm_state(gripper, hand)
+	_drop_grips_on(gripper.character_id, hand)   # a hand holds one thing at a time
 	var grip := Grip.new()
 	grip.gripper_id = gripper.character_id
 	grip.hand = hand
 	grip.target = target
 	grip.offset = target.world_transform().affine_inverse() * gripper.bone_world_transform(hand + "Hand")
 	_add(grip)
-	if controller:
-		controller.undo.create_action("Grip %s" % grip.describe())
-		controller.undo.add_do_method(_add.bind(grip))
-		controller.undo.add_undo_method(_remove.bind(grip))
-		controller.undo.commit_action(false)
+	_record_grip(grip, before)
 	return grip
+
+
+## Everything taking a grip changes: the arm (its mode, IK target, pole and orient flag) and what
+## the hand held before.
+func _arm_state(gripper: CharacterRig, hand: String) -> Dictionary:
+	var limb: Limb = gripper.limbs[hand + "Arm"]
+	return {"character": gripper.character_id, "limb": hand + "Arm", "mode": limb.mode, "orient": limb.orient_to_target,
+		"target": limb.target.global_transform, "pole": limb.pole.global_position, "grips": _grips_on_hand(gripper.character_id, hand)}
+
+
+func _restore_arm(state: Dictionary) -> void:
+	var rig := scene.get_character(state["character"])
+	if rig == null:
+		return
+	rig.set_limb_mode(state["limb"], state["mode"])
+	var limb: Limb = rig.limbs[state["limb"]]
+	limb.set_orient_to_target(state["orient"])
+	limb.target.global_transform = state["target"]
+	limb.pole.global_position = state["pole"]
+
+
+## One undo step for a grip just taken: undoing it gives the hand back what it held and the arm
+## the pose it had.
+func _record_grip(grip: Grip, before: Dictionary) -> void:
+	if controller == null:
+		return
+	var rig := scene.get_character(before["character"])
+	var after := _arm_state(rig, grip.hand)
+	var dropped: Array = before["grips"].filter(func(g: Grip) -> bool: return not g in grips)
+	var undo := controller.undo
+	undo.create_action("Grip %s" % grip.describe())
+	for g in dropped:
+		undo.add_do_method(_remove.bind(g))
+	undo.add_do_method(_restore_arm.bind(after))
+	undo.add_do_method(_add.bind(grip))
+	undo.add_undo_method(_remove.bind(grip))
+	for g in dropped:
+		undo.add_undo_method(_add.bind(g))
+	undo.add_undo_method(_restore_arm.bind(before))
+	undo.commit_action(false)
 
 
 func detach(grip: Grip) -> void:
@@ -63,7 +101,7 @@ func detach(grip: Grip) -> void:
 func hold_weapon(gripper: CharacterRig, hand: String, weapon: Weapon, t: float, roll_deg: float = 0.0, snap := true) -> void:
 	var before := _weapon_state(weapon)
 	var dropped := _grips_on_hand(gripper.character_id, hand)
-	_drop_grips_on(weapon, gripper.character_id, hand)
+	_drop_grips_on(gripper.character_id, hand)
 	weapon.drive = "hand"
 	weapon.set_hold(gripper, hand, t, roll_deg)
 	var hand_world := gripper.bone_world_transform(hand + "Hand")
@@ -160,6 +198,8 @@ func attach_wrapped(gripper: CharacterRig, hand: String, target_rig: CharacterRi
 	var target := GripTarget.for_bone(scene, target_rig.character_id, bone)
 	if not snap:
 		return attach(gripper, hand, target)
+	var before := _arm_state(gripper, hand)
+	_drop_grips_on(gripper.character_id, hand)   # a hand holds one thing at a time
 	var hand_world := wrapped_hand_transform(gripper, hand, target_rig, bone, flip, skew_deg)
 	gripper.set_limb_mode(hand + "Arm", Limb.Mode.IK)
 	var limb: Limb = gripper.limbs[hand + "Arm"]
@@ -172,11 +212,7 @@ func attach_wrapped(gripper: CharacterRig, hand: String, target_rig: CharacterRi
 	grip.target.bind(scene)
 	grip.offset = target.world_transform().affine_inverse() * hand_world
 	_add(grip)
-	if controller:
-		controller.undo.create_action("Grip %s" % grip.describe())
-		controller.undo.add_do_method(_add.bind(grip))
-		controller.undo.add_undo_method(_remove.bind(grip))
-		controller.undo.commit_action(false)
+	_record_grip(grip, before)
 	return grip
 
 
@@ -223,12 +259,10 @@ func _child_joint(rig: CharacterRig, bone: String) -> Vector3:
 ## Attaches a second (or any) hand to a weapon at `t`. With `snap`, the hand's IK target is first
 ## moved to the canonical hand pose for that point, so the grip is a real hold.
 func attach_to_weapon(gripper: CharacterRig, hand: String, weapon: Weapon, t: float, snap := true, roll_deg := 0.0) -> Grip:
+	var before := _arm_state(gripper, hand)
+	_drop_grips_on(gripper.character_id, hand)   # a hand holds one thing at a time
 	var grip := _attach_to_weapon_raw(gripper, hand, weapon, t, snap, roll_deg)
-	if controller:
-		controller.undo.create_action("Grip %s" % grip.describe())
-		controller.undo.add_do_method(_add.bind(grip))
-		controller.undo.add_undo_method(_remove.bind(grip))
-		controller.undo.commit_action(false)
+	_record_grip(grip, before)
 	return grip
 
 
@@ -412,7 +446,7 @@ func _grips_on_hand(gripper_id: String, hand: String) -> Array[Grip]:
 	return out
 
 
-func _drop_grips_on(weapon: Weapon, gripper_id: String, hand: String) -> void:
+func _drop_grips_on(gripper_id: String, hand: String) -> void:
 	for grip in grips.duplicate():
 		if grip.gripper_id == gripper_id and grip.hand == hand:
 			_remove(grip)

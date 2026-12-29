@@ -81,6 +81,7 @@ var _seq_hold: SpinBox
 var _seq_scrub: HSlider
 var _seq_time: Label
 var _sequence: Sequence
+var _sequence_path := ""   ## the file _sequence was read from or last written to
 var _export_status: Label
 ## Poses and sequences live in the project folder, next to the code, so the acceptance
 ## techniques ship with the repository and the instructor's own work is versioned with it.
@@ -975,16 +976,20 @@ func _on_save_pose_pressed() -> void:
 	if err != OK:
 		push_error("SidePanel: could not save pose (%s)" % error_string(err))
 	_refresh_poses()
+	if player and _sequence:   # the sequence on screen may use this pose: play what was saved
+		var at := player.time
+		_reload_player()
+		player.time = at
 
 
 ## Asks before an existing pose file is replaced (spec §4). True when there is nothing to
 ## overwrite or the instructor confirmed.
-func _confirm_overwrite(path: String) -> bool:
+func _confirm_overwrite(path: String, what := "pose") -> bool:
 	if not FileAccess.file_exists(path):
 		return true
 	var dialog := ConfirmationDialog.new()
-	dialog.title = "Replace pose?"
-	dialog.dialog_text = "%s already exists.\nReplace it with the current scene?" % path.get_file()
+	dialog.title = "Replace %s?" % what
+	dialog.dialog_text = "%s already exists.\nReplace it?" % path.get_file()
 	dialog.ok_button_text = "Replace"
 	add_child(dialog)
 	var box := {"ok": false}
@@ -993,6 +998,7 @@ func _confirm_overwrite(path: String) -> bool:
 	await dialog.visibility_changed   # closes on either button
 	if dialog.visible:
 		await dialog.visibility_changed
+	await get_tree().process_frame   # `confirmed` is emitted after the dialog has hidden itself
 	dialog.queue_free()
 	return box["ok"]
 
@@ -1015,6 +1021,9 @@ func _import_draft(path: String) -> void:
 	set_export_status("Importing %s…" % path.get_file())
 	var result: Dictionary = await PoseImport.import_draft(path, scene, grips, controller, camera,
 		ProjectSettings.globalize_path(POSES_DIR), ProjectSettings.globalize_path(SEQUENCES_DIR))
+	if result.has("exists") and await _confirm_overwrite(str(result["exists"][0]), "%d files" % result["exists"].size()):
+		result = await PoseImport.import_draft(path, scene, grips, controller, camera,
+			ProjectSettings.globalize_path(POSES_DIR), ProjectSettings.globalize_path(SEQUENCES_DIR), true)
 	if result.has("error"):
 		set_export_status(str(result["error"]))
 		return
@@ -1022,6 +1031,8 @@ func _import_draft(path: String) -> void:
 	_refresh_sequence_files()
 	_refresh_characters()
 	_sequence = result["sequence"]
+	_sequence_path = Sequence.sequence_path(SEQUENCES_DIR, _sequence.name)
+	_seq_name.text = _sequence.name
 	_refresh_sequence()
 	_reload_player()
 	var lines := PackedStringArray(["Imported %d poses and the sequence \"%s\". A draft: correct every pose." % [result["poses"].size(), result["sequence"].name]])
@@ -1094,6 +1105,7 @@ func _on_new_sequence_pressed() -> void:
 		name = "Teknik"
 		_seq_name.text = name
 	_sequence = Sequence.new_default(name)
+	_sequence_path = ""
 	_refresh_sequence()
 	_reload_player()
 
@@ -1195,11 +1207,22 @@ func _refresh_sequence_files() -> void:
 func _on_save_sequence_pressed() -> void:
 	if _sequence == null:
 		return
-	_sequence.name = _seq_name.text.strip_edges() if _seq_name.text.strip_edges() != "" else _sequence.name
+	var name := _seq_name.text.strip_edges()
+	if name == "":
+		set_export_status("Give the sequence a name before saving it.")
+		return
+	var seq := _sequence
+	seq.name = name
+	var path := Sequence.sequence_path(SEQUENCES_DIR, name)
+	# Saving again what was opened is what Save is for; landing on another sequence is not.
+	if path != _sequence_path and not await _confirm_overwrite(path, "sequence"):
+		return
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SEQUENCES_DIR))
-	var err := _sequence.save(Sequence.sequence_path(SEQUENCES_DIR, _sequence.name))
+	var err := seq.save(path)
 	if err != OK:
 		push_error("Could not save sequence: %s" % error_string(err))
+	elif seq == _sequence:
+		_sequence_path = path
 	_refresh_sequence_files()
 
 
@@ -1211,6 +1234,7 @@ func _on_load_sequence_pressed() -> void:
 	if seq == null:
 		return
 	_sequence = seq
+	_sequence_path = SEQUENCES_DIR.path_join(_seq_files.get_item_text(sel[0]) + ".json")
 	_seq_name.text = seq.name
 	_refresh_sequence()
 	_reload_player()
@@ -1262,6 +1286,9 @@ func _on_duplicate_character_pressed() -> void:
 	var rig := scene.add_character(scene.next_free_id(src.role.to_lower()), src.display_name + " copy", src.role)
 	rig.position = src.position + Vector3(0.6, 0, 0)
 	rig.rotation = src.rotation
+	rig.set_appearance(src.appearance.duplicate())
+	rig.set_gi_visible(src.gi_visible)
+	rig.set_hakama_visible(src.hakama_visible)
 	controller.copy_pose(src, rig)
 	controller.select(rig, "")
 
@@ -1287,6 +1314,7 @@ func _on_remove_character_pressed() -> void:
 		await dialog.visibility_changed
 		if dialog.visible:
 			await dialog.visibility_changed
+		await get_tree().process_frame   # `confirmed` is emitted after the dialog has hidden itself
 		dialog.queue_free()
 		if not box["ok"]:
 			return

@@ -140,8 +140,9 @@ func apply_time(t: float) -> void:
 	if sequence == null or sequence.steps.is_empty():
 		return
 	if not _entities_ready:
-		PoseBlend.ensure_entities(scene, poses.values())
 		_entities_ready = true
+		PoseBlend.remove_strangers(scene, poses.values())
+		PoseBlend.ensure_entities(scene, poses.values())
 	var st := timing(sequence, t)
 	var a: Dictionary = poses.get(sequence.steps[st["from"]]["pose"], {})
 	var b: Dictionary = poses.get(sequence.steps[st["to"]]["pose"], a)
