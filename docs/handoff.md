@@ -1796,4 +1796,4 @@ Next, in order of worth: the mat's tilt from its own edges in the picture; a per
 would also settle depth; a jo or bokken as a line fitted between the hands (open-gym-tracker's `bar_tracker.py` finds a
 barbell by its ridge, the same idea); finding cuts in a long clip and making a recipe for each.
 
-Captures (`captures/*.json`) are derived from other people's clips: check the licence before committing one.
+Captures (`captures/*.json`) are derived from other people's clips and ignored by git: check the licence, then `git add -f` one to commit it.

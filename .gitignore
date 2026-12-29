@@ -13,3 +13,4 @@ techniques/build/
 captures/clips/
 captures/build/
 __pycache__/
+captures/*.json
