@@ -8,9 +8,11 @@ import numpy as np
 from scipy.spatial.transform import Rotation as Rot
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "mocap"))
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
 import capture
 import people
 import readings
+import recognize
 import rig as rigmod
 import solve
 
@@ -89,6 +91,22 @@ def test_turned():
     turned = pos @ F @ Q.T @ F, (Rot.from_matrix(F @ Q @ F) * Rot.from_quat(q[0])).as_quat()[None]
     p2, q2 = solve.turned_back([90.0], *turned)
     check(np.abs(p2 - pos).max() < 1e-6 and (Rot.from_quat(q2[0]).inv() * Rot.from_quat(q[0])).magnitude().max() < 1e-6, "a body read in a turned picture is turned back")
+
+
+def test_recognize():
+    """A movement of the library seen from elsewhere, on the other side, by taller people, at another pace."""
+    lib = recognize.library()
+    P = next(q for slug, _, _, q in lib if slug == "yokomenuchi_shihonage")
+    R = Rot.from_euler("y", 130, degrees=True).as_matrix()
+    t = np.linspace(0, len(P) - 1, int(len(P) * 1.4))
+    i = np.minimum(t.astype(int), len(P) - 2)
+    slow = P[i] + (t - i)[:, None, None, None] * (P[i + 1] - P[i])
+    other = recognize.mirrored(slow) @ R.T * 1.04 + [3, 0, -2]
+    att, tech, like = recognize.recognize(other, lib)
+    check(like[0][0] == "yokomenuchi_shihonage" and like[0][1] < 0.12 and recognize.verdict(att) == "yokomenuchi" and recognize.verdict(tech) == "shihonage",
+          "a known movement is known from another side, mirrored, taller and slower (%.2f; the next %.2f)" % (like[0][1], like[1][1]))
+    rng = np.random.default_rng(6)
+    check(recognize.verdict(recognize.recognize(P[rng.permutation(len(P))] + rng.normal(0, 0.3, P.shape), lib)[1]) is None, "and what is no technique is not named")
 
 
 def test_smooth():

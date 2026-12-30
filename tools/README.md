@@ -41,6 +41,8 @@ a GLB with skins. Body proportions can be changed through `macro_detail_dict` in
 
 ## Capture from video
 
-`capture.py` runs a recipe (`captures/recipes/*.json`) through `mocap/`: `capture.py` (what each frame shows; slow),
+`capture.py` runs a recipe (`captures/recipes/*.json`) through `mocap/`: `capture.py` (what each frame shows; slow; `people.py`, `follow.py`,
+`room.py` say who is where, `readings.py` which reading of a body to believe),
 `solve.py` (one movement of it), `overlay.py` (it, over the clip). `rig.py` is Kamae's skeleton and skin in
 numpy, `camera.py` how the camera turned, `models.py` the models and where they come from. See `docs/video-capture.md`.
+`recognize.py` names the attack and technique of a capture (`docs/recognition.md`).

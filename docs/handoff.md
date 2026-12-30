@@ -1783,17 +1783,39 @@ through the fall):
 
 - Tori lies on the picture to 1.2 % of body height (median), Uke to 2.6 %. That is against the body model's own reading of
   each frame, not against measured truth; nothing here has been compared with a marker or multi-camera capture.
-- **Uke's fall, 2.2–3.4 s, is wrong in detail.** The model reads Tori's body for Uke's when Tori stands in front, so 16 frames
-  are guessed from those around them. Painting Tori out in grey did not help. Painting in the empty room, put
-  together from the clip's other frames with the known camera turn, did in one of four frames tried; a real person mask
-  (a segmentation model) in place of the crude one is the thing to try next.
+- Uke's fall, 2.2–3.4 s, was wrong in detail, and took 17 boxes by hand; see 2026-12-30.
 
 `captures/recipes/suwariwaza.json` (sharp, both kneeling, nobody hidden) needed no box by hand and its poses look right,
 grips included, but with nobody standing the camera's tilt is a guess (`tilt` in the recipe overrules it), and the body
 model misjudges a crouched person's size by about 10 %, so Uke lies several % of body height off the picture.
 
-Next, in order of worth: the mat's tilt from its own edges in the picture; a person mask for hidden frames; two cameras of the same technique solved together, which
+Next, in order of worth: the mat's tilt from its own edges in the picture; two cameras of the same technique solved together, which
 would also settle depth; a jo or bokken as a line fitted between the hands (open-gym-tracker's `bar_tracker.py` finds a
 barbell by its ridge, the same idea); finding cuts in a long clip and making a recipe for each.
 
 Captures (`captures/*.json`) are derived from other people's clips and ignored by git: check the licence, then `git add -f` one to commit it.
+
+## 2026-12-30: who is where, by outline; and names for movements
+
+A capture jumped to Tori, or to people behind, when Uke was hidden. Now each person's outline is followed through time
+(SAM 2.1 with memory), the one in front is painted out for the other, positions on the mat decide between people who look
+alike, doubtful frames are read up to three times, and the chain that moves like a body is kept
+(`docs/video-capture.md`, "How it works"). Measured by the finished figures against the outlines, drawn from the clip's camera:
+
+| `iriminage.json` | before, 17 boxes by hand | now, none |
+|---|---|---|
+| Uke: visible body that lies on the person, whole clip | 70 % | 78 % |
+| the same, the fall (2.0–4.4 s) | 53 % | 72 % |
+| Uke: person covered by the body, the fall | 50 % | 75 % |
+| Tori, both measures | 92 %, 82 % | the same |
+
+The hakama is wider than the figure, so 100 % is not to be had, and the outlines are the same network's that steers the
+capture: they are not measured truth. `suwariwaza.json` came out the same or a point or three better. What is still wrong in
+`iriminage`: at 0.80–1.04 s Uke is behind Tori and guessed at, at 2.0 s the legs are lifted too soon, and at 3.3–3.4 s Uke is nearly all hidden.
+How far apart the two are in depth at the start has not been checked against anything.
+
+`tools/recognize.py` names a capture's attack and technique (`docs/recognition.md`). The machinery works and the examples
+are missing: it does not know the iriminage film.
+
+Next, in order of worth: named films, five to ten a technique, by different people; finding cuts in a long clip and making a
+recipe for each; the mat's tilt from the picture (`people.Mat` has a horizon already); two cameras; weapons.
