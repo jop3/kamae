@@ -172,19 +172,22 @@ def carried(u):
 
 
 def grips(kind, side, W, butt, place, G, elbow, scale, fps):
-    """How the hand lies on the shaft: (its rotation [T, 3, 3], the wrist [T, 3]), turned about the shaft and slanted over it
-    as little from the tool's hold as leaves the wrist fairly straight, and never at a jump."""
+    """How the hand lies on the shaft: (its rotation [T, 3, 3], the wrist [T, 3]): from the side of the hilt, the thumb to the tip, the hilt
+    slanting over the palm; about that, turned as leaves the wrist fairly straight, and never at a jump."""
     h = HOLDS[kind]["hands"][side]
     B = np.array(h["basis"]).T
     seat = np.array(h["seat"]) * scale
     at = butt + W[:, :, 1] * place[:, None]
     if kind == "jo":
         return round_grips(h, W, at, B, seat, G, elbow, fps)
-    rolls, skews = np.arange(-60, 61, 10.0), np.arange(-40, 41, 10.0)
+    # The tool's own hold (`roll`, 45) has the palms more on top, where these arms would have to bend the wrist by 60 degrees and more.
+    way = np.sign(h["roll"])                                          # the left hand is the right one mirrored
+    side_on = way * 100.0
+    rolls, skews = np.arange(-60, 61, 10.0), -way * np.arange(-10, 46, 10.0)
     cost, n = np.zeros((len(W), len(rolls), len(skews))), len(W)
 
     def hand(roll, skew):       # weapon in the hand: B turned about its own y, then about the z that gives; the hand is its inverse
-        E = Rot.from_euler("y", h["roll"] + roll[:, None], degrees=True).as_matrix() @ Rot.from_euler("z", skew[:, None], degrees=True).as_matrix()
+        E = Rot.from_euler("y", side_on + roll[:, None], degrees=True).as_matrix() @ Rot.from_euler("z", skew[:, None], degrees=True).as_matrix()
         return W @ np.swapaxes(np.einsum("ij,...jk->...ik", B, E), -1, -2)
     for i, a in enumerate(rolls):
         for j, b in enumerate(skews):
@@ -192,12 +195,23 @@ def grips(kind, side, W, butt, place, G, elbow, scale, fps):
             wrist = at - np.einsum("tij,j->ti", R, seat)
             bent = np.degrees(np.arccos(np.clip((unit(wrist - elbow) * R[:, :, 1]).sum(1), -1, 1)))
             off = np.degrees(Rot.from_matrix(np.swapaxes(R, 1, 2) @ G).magnitude())
-            cost[:, i, j] = (bent / 30) ** 2 + 0.3 * (off / 60) ** 2 + 0.2 * (a / 40) ** 2 + 0.3 * (b / 30) ** 2
+            cost[:, i, j] = (bent / 30) ** 2 + 0.3 * (off / 60) ** 2 + 0.2 * (a / 40) ** 2 + 0.3 * ((abs(b) - 20) / 30) ** 2
     cost = even(cost, 0.12, fps)
     k = cost.reshape(n, -1).argmin(1)
     roll, skew = even(rolls[k // len(skews)], 0.1, fps), even(skews[k % len(skews)], 0.1, fps)
     R = hand(roll, skew)
     return R, at - np.einsum("tij,j->ti", R, seat)
+
+
+def ease(shoulder, elbow, wrist, along, fps):
+    """The elbow [T, 3] swung about the line from shoulder to wrist where the wrist would bend too far for a hand that points `along`:
+    a trade between the wrist and the elbow being where it was seen."""
+    axis, turns = unit(wrist - shoulder), np.arange(-75, 76, 5.0)
+    at = [shoulder + Rot.from_rotvec(axis * np.radians(a)).apply(elbow - shoulder) for a in turns]
+    bent = np.stack([np.degrees(np.arccos(np.clip((unit(wrist - e) * along).sum(1), -1, 1))) for e in at], 1)
+    cost = even((np.maximum(bent - 40, 0) / 15) ** 2 + (turns / 30) ** 2, 0.06, fps)
+    a = even(turns[cost.argmin(1)], 0.08, fps)
+    return shoulder + Rot.from_rotvec(axis * np.radians(a)[:, None]).apply(elbow - shoulder)
 
 
 def round_grips(h, W, at, B, seat, G, elbow, fps):
@@ -261,7 +275,15 @@ def take(r, q, X, kind, line, sure, seen, bend_to, cam_R, focal, c, h, w, fps):
         R, wrist = grips(kind, b, W, butt, place[:, k], G[:, ha], P[:, ix[b + "LowerArm"]], s, fps)
         off[:, k] = away(wrist, seen[:, ha], w, cam_R, C, focal, c, fps)
         on = even(1.0 - off[:, k], 0.06, fps)[:, None]
-        bend_to(r, q, X, b, on * wrist + (1 - on) * P[:, ha], None)
+        for again in range(3):                                            # to the hilt, then the elbow eased and the grip with it
+            elbow = None
+            if again:
+                el, sh = (q["P"][:, ix[b + x]] + X for x in ("LowerArm", "UpperArm"))
+                eased = ease(sh, el, wrist, R[:, :, 1], fps)
+                R, wrist = grips(kind, b, W, butt, place[:, k], G[:, ha], eased, s, fps)
+                elbow = on * eased + (1 - on) * el
+            bend_to(r, q, X, b, on * wrist + (1 - on) * P[:, ha], elbow)
+            q["G"], q["P"] = r.fk(q["local"], q["offsets"], np.zeros_like(X))
         mix = Rot.from_matrix(R @ np.swapaxes(G[:, ha], 1, 2)).as_rotvec() * on
         want = Rot.from_rotvec(mix).as_matrix() @ G[:, ha]
         q["G"], q["P"] = r.fk(q["local"], q["offsets"], np.zeros_like(X))

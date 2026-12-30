@@ -1830,5 +1830,11 @@ So the hand network helps where hands are large, and barely in `suwariwaza`. In 
 turned down: in `grabs`, Tori's holding hand was believed in 5 frames of 23. MediaPipe is another guess, not truth.
 Worth doing next for hands: close the fingers round what the solve already knows is held (`links`), as the grips in the tool do.
 
+**Weapons** (2026-12-30). `weapons.py` finds the bokken and jo in the picture, `held.py` puts them in space with both hands on them. Tried on two clips of 3.6 s
+(480 lines, side on, plain wall): `tw28.json` (bokken against bokken, two crossings) and `tw25.json` (jo against bokken). The stick was seen in 34 and 42 of 46 frames, and in 44 and 46;
+in `tw28` it lies 1–2 degrees (median) from the line seen. The palms are within 1 cm of a bokken (3 cm for a moment) and 4 cm of a jo. The wrists bend 11–33 degrees (median), but in `tw28`
+the left one still goes past 80 for moments. The tool's own default hold of a bokken (`roll` 45) made these arms bend their wrists by 60, so captures hold it more from the sides (100);
+worth looking at whether the tool should too. A jo can pass through a hakama: nothing keeps them apart.
+
 Next, in order of worth: named films, five to ten a technique, by different people; finding cuts in a long clip and making a
-recipe for each; the mat's tilt from the picture (`people.Mat` has a horizon already); two cameras; weapons.
+recipe for each; the mat's tilt from the picture (`people.Mat` has a horizon already); two cameras; a weapon changing hands.
