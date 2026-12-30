@@ -1,0 +1,11 @@
+{
+ "name": "Tsuzukiwaza 25, jo and bokken: opening",
+ "source": "a private film, not for publication",
+ "clip": "tw25.mp4",
+ "start": 9.2, "end": 12.8, "fps": 12.5,
+ "people": [[140, 200], [475, 200]],
+ "uke_hakama": true,
+ "weapons": {"tori": "jo", "uke": "bokken"},
+ "hands": false,
+ "note": "480 lines, side on, plain wall. The hands slide on the jo and change ends; uke's bokken is held as usual"
+}

@@ -68,6 +68,11 @@ Movements are smooth, and people do not jump from one place to another: that is 
 - **Their hands** (`hands.py`). In a picture of a whole person a hand is a few pixels, and the fingers read there are likely
   ones, not those in the film. So each hand is cut out of the clip and read again, close up, by the body model's own hand network. A hand that does not end its own arm, bends as no wrist does, or is the other's
   (in a grip) is turned down, and the movement goes on through it. The arm is then moved so that the wrist lies where it was seen. `"hands": false` in the recipe leaves this out, and takes a third of the time.
+- **What they hold** (`weapons.py`, `held.py`), when the recipe names it: `"weapons": {"tori": "jo", "uke": "bokken"}`. A stick is thin,
+  straight and starts at the hands, so lines from each person's hands are tried in every direction, and the chain kept that swings as a
+  weapon does, and is not the other's. In space it has its real length: how short it looks says how far it points to or from the camera. Then the hands
+  are closed on it as the tool's figures hold it, and the arms follow: a hand comes off only if the film plainly shows it elsewhere for a quarter of a second.
+  A bokken is held with the right hand in front; along a jo the hands slide, and either end may lead. Check `captures/build/<slug>.weapons.jpg`.
 - **The movement** (`solve.py`). One movement is made of it: one build per person; rotations smoothed, going on through what is hidden; up and the
 mat from the feet; Kamae's skeleton given that person's proportions; and each path over the mat solved
 at once so that the figures lie over their pictures, touch the mat, do not slide on planted feet, and
@@ -87,7 +92,8 @@ movements that are known; `tests/test_capture.gd` holds the tool to the file, bo
   length, 4–5 cm, in two full-HD clips. In a grip, where one hand covers the other, which finger goes where is a guess, and the
   hold can be on the wrong side of the wrist. Under about 60 pixels a hand is not worth reading. To see a grip: film in 4K or stand closer, from the side the
   fingers close on, with a fast shutter. Both whole bodies must still be in the picture: a film of hands alone is not handled.
-- **Weapons are not captured.**
+- **A weapon behind a body is a guess**, from the hands and the frames around it, and so is the tip of a cut fast enough to blur. Which way the edge
+  faces is assumed: away from the holder. A bokken in one hand or left-handed, a tanto, and a weapon taken from one by the other are not handled. The stick has to be darker than what is behind it.
 - **The camera may turn and zoom, not walk.** A walking camera shows as people gliding.
 - **Two cameras are not combined**, though two captures of the same technique can be compared.
 
@@ -96,6 +102,7 @@ movements that are known; `tests/test_capture.gd` holds the tool to the file, bo
 `captures/<slug>.json`: `format` 1, `kind` "capture", `name`, `source`, `clip` {`file`, `start`, `size`}, `fps`,
 `frames`, `duration`, `characters`, `figures` (per character `scale`, `hakama`, `offsets`: every bone's place in
 its parent, before scale), `bones`, `moving` (["Hips"]), `phases` [{`pose`, `t`}], `camera` {`position`, `rotation` per
-frame (xyzw, looking along −z), `focal` per frame in the clip's pixels}, `quality`, and `data`: base64 little-endian float32, a header
+frame (xyzw, looking along −z), `focal` per frame in the clip's pixels}, perhaps `weapons` [{`id`, `type`, `length`, `holder`, `data`: float32 per frame, the butt (3) and
+the rotation (4); +y to the tip, the edge to −z}], `quality`, and `data`: base64 little-endian float32, a header
 [fps, frames, characters, bones], then per frame and character the ground position (3), a rotation (4), every bone's rotation in its
 parent (4 each) and the hips' height over the ground position, before scale (3).

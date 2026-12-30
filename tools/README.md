@@ -43,6 +43,7 @@ a GLB with skins. Body proportions can be changed through `macro_detail_dict` in
 
 `capture.py` runs a recipe (`captures/recipes/*.json`) through `mocap/`: `capture.py` (what each frame shows; slow; `people.py`, `follow.py`,
 `room.py` say who is where, `readings.py` which reading of a body to believe),
-`hands.py` (every hand again, close up; about 10 s per person and frame), `solve.py` (one movement of it), `overlay.py` (it, over the clip). `rig.py` is Kamae's skeleton and skin in
+`hands.py` (every hand again, close up; about 10 s per person and frame), `weapons.py` (the bokken and jo),
+`solve.py` (one movement of it; `held.py`: with the hands on the weapons, as `data/weapon_holds.json` has it, which `export_holds.gd` writes), `overlay.py` (it, over the clip). `rig.py` is Kamae's skeleton and skin in
 numpy, `camera.py` how the camera turned, `models.py` the models and where they come from. See `docs/video-capture.md`.
 `recognize.py` names the attack and technique of a capture (`docs/recognition.md`).

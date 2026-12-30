@@ -20,6 +20,7 @@ var figures: Array = []            ## per character {"scale", "hakama", "offsets
 var bones: Array = []
 var phases: Array = []             ## [{"pose": label, "t": seconds}]
 var camera := {}
+var weapons: Array = []            ## [{"id", "type", "length", "holder", "at": floats}], 7 a frame: the butt xyz, then the turning xyzw
 var quality := {}
 var _data := PackedFloat32Array()
 var _per := 0                      ## floats per figure and frame
@@ -42,6 +43,12 @@ static func load(path: String) -> Capture:
 	c.phases = d.get("phases", [])
 	c.camera = d.get("camera", {})
 	c.quality = d.get("quality", {})
+	for w in d.get("weapons", []):
+		var at := Marshalls.base64_to_raw(w["data"]).to_float32_array()
+		if at.size() != c.frames * 7:
+			push_error("%s: %s is cut short" % [path, w["id"]])
+			return null
+		c.weapons.append({"id": w["id"], "type": w["type"], "length": float(w["length"]), "holder": w["holder"], "at": at})
 	c._data = Marshalls.base64_to_raw(d["data"]).to_float32_array()
 	c._per = 7 + 4 * c.bones.size() + 3 * d.get("moving", []).size()
 	if c.frames < 1 or d.get("moving", []) != ["Hips"] or c._data.size() != HEADER + c.frames * c.characters.size() * c._per:
@@ -72,6 +79,10 @@ func stage(scene: PosingScene, director: GripDirector, controller: PoseControlle
 		for side in FingerCurl.SIDES:
 			for finger in FingerCurl.FINGERS:
 				rig.fingers.set_curl(side, finger, 0.0)
+	# The hands are on them already, bone for bone: nothing holds them and they hold nothing.
+	for w in weapons:
+		var weapon := scene.add_weapon(w["id"], w["type"])
+		weapon.apply_dict({"type": w["type"], "length": w["length"], "drive": "weapon"})
 
 
 ## Bone positions in their parents, in metres: the person's proportions at the person's size.
@@ -111,6 +122,19 @@ func apply(scene: PosingScene, t: float) -> void:
 				q = Quaternion(Vector3.UP, -yaw) * q
 				rig.position = hips - Basis(Vector3.UP, yaw) * sk.get_bone_pose_position(sk.find_bone(bones[0]))
 			sk.set_bone_pose_rotation(sk.find_bone(bones[i]), q)
+
+
+	for w in weapons:
+		var weapon := scene.get_weapon(w["id"])
+		if weapon == null:
+			continue
+		var at: PackedFloat32Array = w["at"]
+		var a := i0 * 7
+		var b := i1 * 7
+		var from := Quaternion(at[a + 3], at[a + 4], at[a + 5], at[a + 6]).normalized()
+		var to := Quaternion(at[b + 3], at[b + 4], at[b + 5], at[b + 6]).normalized()
+		weapon.global_transform = Transform3D(Basis(from.slerp(to, u)),
+			Vector3(at[a], at[a + 1], at[a + 2]).lerp(Vector3(at[b], at[b + 1], at[b + 2]), u))
 
 
 func _vec(i: int) -> Vector3:

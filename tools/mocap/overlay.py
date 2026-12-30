@@ -48,6 +48,16 @@ class Capture:
         G, P = self.pose(p, frames)
         return self.rig.skinned(G, P, self.meta["figures"][p]["scale"])
 
+    def weapons(self, i):
+        """[(which figure's, points along it [k, 3])] at frame i."""
+        out = []
+        for x in self.meta.get("weapons", []):
+            v = np.frombuffer(base64.b64decode(x["data"]), "<f4").reshape(self.n, 7)[i].astype(float)
+            t = np.linspace(0, 1, 9)
+            bow = 0.02 * t ** 2 if x["type"] == "bokken" else 0 * t
+            out.append((self.meta["characters"].index(x["holder"]), v[:3] + Rot.from_quat(v[3:]).apply(np.stack([0 * t, t * x["length"], bow], 1))))
+        return out
+
     def camera(self, i):
         c = self.meta["camera"]
         return np.array(c["position"]), Rot.from_quat(c["rotation"][i]).as_matrix(), c["focal"][i]
@@ -71,6 +81,10 @@ def draw(img, cap, i, eye, R, f, c, ratio=1.0):
         for b, a in enumerate(cap.rig.parent):
             if a >= 0 and not any(k in cap.rig.names[b] for k in ("Index", "Middle", "Ring", "Little", "Thumb")):
                 cv2.line(out, tuple(uv[a].astype(int)), tuple(uv[b].astype(int)), COLOURS[p], 2, cv2.LINE_AA)
+    for p, x in cap.weapons(i):
+        uv = proj((x - eye) @ R).astype(int).reshape(-1, 1, 2)
+        cv2.polylines(out, [uv], False, (255, 255, 255), 4, cv2.LINE_AA)
+        cv2.polylines(out, [uv], False, [int(0.6 * v) for v in COLOURS[p]], 2, cv2.LINE_AA)
     return out
 
 

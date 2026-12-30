@@ -11,11 +11,13 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
 import capture
 import hands
+import held
 import people
 import readings
 import recognize
 import rig as rigmod
 import solve
+import weapons
 
 failed = 0
 
@@ -146,6 +148,89 @@ def test_hands():
     params[1, 38] = 1.4                                         # and Uke's right is bent sideways as no wrist is
     ok = hands.judge(params, kp, body, length, agrees)
     check(ok[0, 0] and ok[1, 0] and not ok[0, 1] and not ok[1, 1], "the other's hand is not, nor a wrist no one has")
+
+
+def test_stick_found():
+    """Two people's sticks crossing before a wall, one of them blurred: each gets their own."""
+    import cv2
+    found, n = [[], []], 9
+    for t in range(n):
+        im = np.full((240, 400, 3), 150, np.uint8)
+        for p, (x, a) in enumerate(((100, -10 - 8 * t), (300, -170 + 8 * t))):
+            tip = (int(x + 95 * np.cos(np.radians(a))), int(150 + 95 * np.sin(np.radians(a))))
+            cv2.line(im, (x, 150), tip, (90, 110, 130) if p else (70, 90, 110), 3, cv2.LINE_AA)
+        for p, x in enumerate((100, 200 + 100)):
+            found[p].append(weapons.lines(weapons.thin(im, 5), np.array([x + 4.0, 153.0]), 100, 12))
+    took = weapons.chain(found, 0.08, 100)
+    off = [abs((np.degrees(found[p][t][took[t, p]][1]) - (-10 - 8 * t, -170 + 8 * t)[p] + 180) % 360 - 180) if took[t, p] >= 0 else 180
+           for t in range(n) for p in (0, 1)]
+    check(max(off) < 5, "each person's stick is found, crossing or not (%.0f degrees off at most)" % max(off))
+    a = (0.5, 0.0, np.array([0.0, 0.0]), 90.0); b = (0.5, np.pi, np.array([95.0, 2.0]), 90.0); e = (0.5, 1.2, np.array([0.0, 0.0]), 90.0)
+    check(weapons.same(a, b, 100) and not weapons.same(a, e, 100), "one stick is not two people's")
+
+
+def test_held():
+    """A cut with a bokken, one hand of the reading fallen off it: the sword is where it was seen, and both hands are on it."""
+    r = rigmod.Rig()
+    T, fps = 30, 15.0
+    local = np.zeros((T, len(r.names), 4))
+    for b, pa in enumerate(r.parent):
+        g = Rot.from_quat(r.rest_rot[b])
+        local[:, b] = (g if pa < 0 else Rot.from_quat(r.rest_rot[pa]).inv() * g).as_quat()
+    q = {"local": local, "offsets": r.offset, "scale": 1.0}
+    X = np.tile([0.0, r.rest_pos[0][1], -4.0], (T, 1))
+    refresh = lambda: q.update(zip(("G", "P"), r.fk(q["local"], r.offset, np.zeros((T, 3)))))
+    refresh()
+    cam, f, c, h = np.tile(np.diag([1.0, -1, -1]) @ Rot.from_euler("y", -90, degrees=True).as_matrix(), (T, 1, 1)), np.full(T, 1000.0), np.array([320.0, 240]), 1.2
+    X = X * [0, 1, 0] - cam[0].T @ [0, 0, -4.0] * [1, 0, 1]                     # side on, four metres off
+    a = np.radians(60 - 50 * 0.5 * (1 - np.cos(np.linspace(0, np.pi, T))))
+    u = np.stack([0 * a, np.sin(a), np.cos(a)], 1)
+    butt = X * [1, 0, 1] + np.stack([0 * a, 1.05 + 0.1 * np.sin(a), 0.32 + 0 * a], 1)
+    L = held.HOLDS["bokken"]["length"]
+    see = lambda P: held.project(P, cam, np.array([0, h, 0]), f, c)[0]
+    line = np.stack([see(butt + 0.3 * u), see(butt + L * u)], 1)
+    ha = [r.index[s + "Hand"] for s in held.SIDES]
+    for k, s in enumerate(held.SIDES):
+        hold = held.HOLDS["bokken"]["hands"][s]
+        at = butt + u * hold["t"] * L - q["G"][:, r.index[s + "Hand"]] @ np.array(hold["seat"])     # the palm on it, the hand turned as it was
+        if s == "Left":
+            at[10:14] += [0, -0.2, 0.05]                                        # let go, says the reading
+        solve.bend(r, q, X, s, at)
+    refresh()
+    seen = np.stack([see(q["P"][:, j] + X) for j in range(len(r.names))], 1)
+    b2, W, off = held.take(r, q, X, "bokken", line, np.ones(T), seen, solve.bend, cam, f, c, h, np.ones(T), fps)
+    ang = np.degrees(np.arccos(np.clip((W[:, :, 1] * u).sum(1), -1, 1)))
+    check(np.median(ang) < 6 and ang.max() < 15, "the sword points as it did (%.0f degrees off, %.0f at most)" % (np.median(ang), ang.max()))
+    gap = max(np.linalg.norm(q["P"][:, j] + X + q["G"][:, j] @ np.array(held.HOLDS["bokken"]["hands"][s]["seat"])
+                             - b2 - W[:, :, 1] * held.HOLDS["bokken"]["hands"][s]["t"] * L, axis=1).max() for j, s in zip(ha, held.SIDES))
+    check(gap < 0.03 and not off.any(), "both hands are on it all along (%.1f cm off at most)" % (100 * gap))
+
+
+def test_jo():
+    """A jo from end to end in the picture, whichever way it is looked along; and in space, the hands sliding on it."""
+    import cv2
+    im = np.full((240, 400, 3), 150, np.uint8)
+    cv2.line(im, (120, 170), (280, 90), (70, 90, 110), 3, cv2.LINE_AA)
+    best = weapons.lines(weapons.thin(im, 5), np.array([182.0, 141.0]), 185, 10, both=True)[0]
+    ends = np.sort([best[2][0], best[2][0] + best[3] * np.cos(best[1])])
+    check(np.abs(ends - [120, 280]).max() < 8, "a jo is seen to both its ends (%.0f to %.0f)" % tuple(ends))
+
+    T, fps, L = 30, 15.0, held.HOLDS["jo"]["length"]
+    cam, f, c, h = np.tile(np.diag([1.0, -1, -1]), (T, 1, 1)), np.full(T, 1000.0), np.array([320.0, 240]), 1.2
+    s = np.linspace(0, 1, T)
+    a = np.radians(10 + 60 * s)
+    u = np.stack([np.cos(a), np.sin(a), 0 * a], 1)
+    butt = np.stack([-0.6 + 0.2 * s, 0.9 + 0.1 * s, -4 + 0 * s], 1)
+    place = np.stack([0.75 + 0 * s, 0.30 + 0.30 * s], 1)                 # the right hand nearer the butt, sliding up to the left
+    rng = np.random.default_rng(1)
+    palms = butt[:, None] + u[:, None] * place[..., None] + rng.normal(0, 0.02, (T, 2, 3))
+    see = lambda P: held.project(P, cam, np.array([0, h, 0]), f, c)[0]
+    line = np.stack([see(butt), see(butt + L * u)], 1)
+    sure = np.ones(T); sure[12:16] = 0                                     # lost for a moment
+    b, v, on = held.stick("jo", line, sure, palms, palms + [0, 0.3, 0], [0.6, 0.6], u, u, np.ones(T), cam, np.array([0, h, 0]), f, c, fps)
+    ang = np.degrees(np.arccos(np.clip((v * u).sum(1), -1, 1)))
+    check(np.median(ang) < 8 and np.median(np.abs(on - place)) < 0.04, "in space it points as it did, and the hands slide along it (%.0f degrees, %.1f cm off)"
+          % (np.median(ang), 100 * np.median(np.abs(on - place))))
 
 
 def test_smooth():

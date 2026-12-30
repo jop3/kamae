@@ -57,12 +57,17 @@ func make(sk: Skeleton3D, path: String) -> void:
 	var focal := []
 	for f in FRAMES:
 		rots.append([cam.x, cam.y, cam.z, cam.w]); focal.append(800.0)
+	var sword := PackedFloat32Array()
+	for f in FRAMES:
+		var q := Quaternion(Vector3.RIGHT, 0.1 * f)
+		sword.append_array([0.1 * f, 1.0, 0.3, q.x, q.y, q.z, q.w])
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string(JSON.stringify({"format": 1, "kind": "capture", "name": "Zz made up", "source": "made up",
 		"clip": {"file": "", "start": 0, "size": [640, 480]}, "fps": FPS, "frames": FRAMES, "duration": 1.0,
 		"characters": ["tori", "uke1"], "figures": figures, "bones": names, "moving": ["Hips"],
 		"phases": [{"pose": "Start", "t": 0.0}, {"pose": "Middle", "t": 0.5}],
 		"camera": {"position": [0, 1.6, 5], "rotation": rots, "focal": focal},
+		"weapons": [{"id": "bokken1", "type": "bokken", "length": 1.02, "holder": "tori", "data": Marshalls.raw_to_base64(sword.to_byte_array())}],
 		"data": Marshalls.raw_to_base64(data.to_byte_array())}))
 	file.close()
 
@@ -134,6 +139,9 @@ func _initialize() -> void:
 	var a: Vector3 = expected(5, 0)[0].origin
 	var b: Vector3 = expected(6, 0)[0].origin
 	check(mid.distance_to((a + b) * 0.5) < 0.001, "between two frames it is between them")
+	var sword := scene.get_weapon("bokken1")
+	check(sword != null and sword.global_position.distance_to(Vector3(0.55, 1.0, 0.3)) < 0.001
+		and sword.global_transform.basis.get_rotation_quaternion().angle_to(Quaternion(Vector3.RIGHT, 0.55)) < 0.001, "so is the sword")
 	player.film_view = true
 	player.seek(0.0)
 	check(camera.global_position.distance_to(Vector3(0, 1.6, 5)) < 0.001, "the clip's camera is where the clip was filmed from")
@@ -156,6 +164,8 @@ func _initialize() -> void:
 	await frames(4)
 	var e2 := off(scene, 5)
 	check(e2[0] < 0.002 and e2[1] < 0.5, "a saved moment is the capture's (%.2f mm, %.2f degrees off)" % [e2[0] * 1000.0, e2[1]])
+	sword = scene.get_weapon("bokken1")
+	check(sword != null and sword.global_position.distance_to(Vector3(0.5, 1.0, 0.3)) < 0.001, "with its sword")
 	rig = scene.get_character("tori")
 	var worst := 0.0
 	for key in rig.limbs:

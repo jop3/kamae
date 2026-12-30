@@ -29,6 +29,7 @@ from scipy.sparse.linalg import spsolve
 from scipy.spatial.transform import Rotation as Rot
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import held as held_by
 import models
 import readings
 import rig as rigmod
@@ -281,6 +282,7 @@ def main():
     ap.add_argument("--swap", action="store_true", help="the first person is Uke")
     ap.add_argument("--no-hands", action="store_true", help="hands as the body model has them, not as hands.py read them")
     ap.add_argument("--no-reach", action="store_true", help="leave the arms as they fall when the body is laid over its picture")
+    ap.add_argument("--no-weapons", action="store_true", help="empty hands, though weapons.py found something in them")
     ap.add_argument("--uke-hakama", action="store_true", help="Uke wears a hakama too")
     ap.add_argument("--tilt", type=float, help="degrees the camera looks down in the first frame, when you know better")
     ap.add_argument("--fps", type=float, default=30.0)
@@ -300,6 +302,7 @@ def main():
         o = np.load(near)
         if o["of"].shape[:2] == d["have"].shape[:2] and np.allclose(o["times"], d["times"]):
             d.update({"hands_" + k: o[k] for k in ("params", "ok", "read", "of")})
+    sticks = os.path.splitext(a.capture)[0] + ".weapons.npz"
     for k in ("shape", "params", "cam_t", "kp3d", "kp2d", "box", "detected", "have", "roll", "fit") + (
             ("hands_params", "hands_ok", "hands_read", "hands_of") if "hands_of" in d else ()):
         d[k] = d[k][:, order]
@@ -444,8 +447,18 @@ def main():
             for side in ("Left", "Right"):
                 reach(r, q, X[p], side, allobs[p], cam_R, d["focal"], c, h, w[:, p], fps, a.smooth)
             q["G"], q["P"] = r.fk(q["local"], q["offsets"], np.zeros((n, 3)))
-            q["low"] = r.skinned(q["G"], q["P"], q["scale"])[..., 1].min(1)
-    write(a, d, r, people, ids, X, cam_R, h, fps, W, H, c, seen_b, obs, w)
+    held = []
+    if os.path.exists(sticks) and not a.no_weapons:
+        o = np.load(sticks)
+        for p, q in enumerate(people):
+            kind = str(o["kind"][order[p]]) if len(o["times"]) == n else ""
+            if kind:
+                butt, axes, off = held_by.take(r, q, X[p], kind, o["line"][:, order[p]], o["sure"][:, order[p]], allobs[p], bend, cam_R, d["focal"], c, h, w[:, p], fps)
+                held.append((kind, p, butt, axes))
+                for k, side in enumerate(("left", "right")):
+                    if off[:, k].any():
+                        print("%s's %s hand is off the %s for %.2f s" % (ids[p], side, kind, off[:, k].sum() / fps))
+    write(a, d, r, people, ids, X, cam_R, h, fps, W, H, c, seen_b, obs, w, held)
 
 
 def smooth_points(x, cutoff, fps, weight):
@@ -486,24 +499,35 @@ def reach(r, q, X, side, obs, cam_R, focal, c, h, w, fps, cutoff):
     along = ((T - foot) * ray).sum(1)
     T = foot + ray * np.clip(along, -half, half)[:, None]
     W = W + smooth_points(T - W, cutoff, fps, w)
-    bend = E + smooth_points(over(E, fa)[0] - E, cutoff, fps, w)
-    # Two bones to a point, the elbow on the side it was seen.
+    elbow = E + smooth_points(over(E, fa)[0] - E, cutoff, fps, w)
+    bend(r, q, X, side, W, elbow)
+
+
+def bend(r, q, X, side, W, elbow=None):
+    """The arm with its wrist at W [T, 3] (or as near as it reaches), the elbow on the side of `elbow`, or where it was. The shoulder and
+    the way the hand is turned stay. q["local"] only: q["G"] and q["P"] are as they were."""
+    ua, fa, ha = (r.index[side + x] for x in ("UpperArm", "LowerArm", "Hand"))
+    P = q["P"] + X[:, None]
+    S, E = P[:, ua], P[:, fa]
+    l1, l2 = np.linalg.norm(q["offsets"][fa]), np.linalg.norm(q["offsets"][ha])
+    long = 0.998 * (l1 + l2)
+    elbow = E if elbow is None else elbow
     d = W - S
     n = np.linalg.norm(d, axis=1)
     n2 = np.clip(n, abs(l1 - l2) + 0.02, long)
     d = d / np.maximum(n, 1e-6)[:, None]
-    out = bend - S
+    out = elbow - S
     out -= (out * d).sum(1, keepdims=True) * d
     old = E - S
     old -= (old * d).sum(1, keepdims=True) * d
     out = np.where(np.linalg.norm(out, axis=1, keepdims=True) > 0.03, out, old + 1e-6)
     out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-9)
     x = (l1 ** 2 - l2 ** 2 + n2 ** 2) / (2 * n2)
-    elbow = S + d * x[:, None] + out * np.sqrt(np.maximum(l1 ** 2 - x ** 2, 0))[:, None]
+    joint = S + d * x[:, None] + out * np.sqrt(np.maximum(l1 ** 2 - x ** 2, 0))[:, None]
     wrist = S + d * n2[:, None]
     G = q["G"]
-    G1 = swing(E - S, elbow - S) @ G[:, ua]
-    G2 = swing(P[:, ha] - E, wrist - elbow) @ G[:, fa]
+    G1 = swing(E - S, joint - S) @ G[:, ua]
+    G2 = swing(P[:, ha] - E, wrist - joint) @ G[:, fa]
     turned = lambda parent, child: Rot.from_matrix(np.transpose(parent, (0, 2, 1)) @ child).as_quat()
     q["local"][:, ua] = turned(G[:, r.parent[ua]], G1)
     q["local"][:, fa] = turned(G1, G2)
@@ -555,7 +579,7 @@ def align(r, rest_p, name):
     return out
 
 
-def write(a, d, r, people, ids, X, cam_R, h, fps, W, H, c, seen_b, obs, w):
+def write(a, d, r, people, ids, X, cam_R, h, fps, W, H, c, seen_b, obs, w, held=()):
     n, m, B = len(X[0]), len(people), len(r.names)
     t_in = np.arange(n) / fps
     duration = float(t_in[-1])
@@ -569,7 +593,7 @@ def write(a, d, r, people, ids, X, cam_R, h, fps, W, H, c, seen_b, obs, w):
             q[t] *= np.where((q[t] * q[t - 1]).sum(-1, keepdims=True) < 0, -1, 1)
         o = CubicSpline(t_in, q)(t_out)
         return o / np.linalg.norm(o, axis=-1, keepdims=True)
-    figures, report = [], {}
+    figures, report, lifts = [], {}, []
     data = [np.array([a.fps, N, m, B], np.float32)]
     per = []
     for p, q in enumerate(people):
@@ -585,6 +609,7 @@ def write(a, d, r, people, ids, X, cam_R, h, fps, W, H, c, seen_b, obs, w):
             lift = np.convolve(np.pad(wide, k, "edge"), np.ones(2 * k + 1) / (2 * k + 1), "valid")
             root[:, 1] += lift
             P[..., 1] += lift[:, None]
+        lifts.append(lift)
         # Over its own picture: how far each joint is from where the frame saw it.
         at = np.einsum("tij,tkj->tki", cam_R, q["P"][:, seen_b] + X[p][:, None] - [0, h, 0])
         uv = at[..., :2] / at[..., 2:] * d["focal"][:, None, None] + c
@@ -611,6 +636,21 @@ def write(a, d, r, people, ids, X, cam_R, h, fps, W, H, c, seen_b, obs, w):
     for x in a.phase or ["0 Start"]:
         t, _, label = x.strip().partition(" ")
         phases.append({"pose": label.strip() or "Phase", "t": float(t)})
+    weapons = []
+    for k, (kind, p, butt, axes) in enumerate(held):
+        # Through the hands between the frames too: in the holder's front hand, which moves as it does.
+        hand = r.index["RightHand"]
+        Gh, Ph = people[p]["G"][:, hand], people[p]["P"][:, hand] + X[p]
+        inv = np.swapaxes(Gh, 1, 2)
+        turn = Rot.from_matrix(inv @ axes).as_quat()
+        off = np.einsum("tij,tj->ti", inv, butt - Ph)
+        q = people[p]
+        G, P = r.fk(quats(q["local"]), q["offsets"], CubicSpline(t_in, X[p] - centre)(t_out))
+        R = G[:, hand] @ Rot.from_quat(quats(turn[:, None])[:, 0]).as_matrix()
+        at = P[:, hand] + np.einsum("tij,tj->ti", G[:, hand], np.stack([np.interp(t_out, t_in, v) for v in off.T], 1))
+        at[:, 1] += lifts[p]
+        weapons.append({"id": kind + str(k + 1), "type": kind, "length": held_by.HOLDS[kind]["length"], "holder": ids[p],
+                        "data": base64.b64encode(np.concatenate([at, Rot.from_matrix(R).as_quat()], 1).astype("<f4").tobytes()).decode()})
     name = a.name or os.path.splitext(os.path.basename(a.out))[0].replace("_", " ").capitalize()
     out = {"format": 1, "kind": "capture", "name": name, "source": a.source,
            "clip": {"file": str(d["clip"]), "start": round(float(d["times"][0]), 3), "size": [int(W), int(H)]},
@@ -618,6 +658,7 @@ def write(a, d, r, people, ids, X, cam_R, h, fps, W, H, c, seen_b, obs, w):
            "bones": r.names, "moving": ["Hips"], "phases": sorted(phases, key=lambda x: x["t"]),
            "camera": {"position": np.round(-centre + [0, h, 0], 4).tolist(), "rotation": np.round(cq, 5).tolist(),
                       "focal": np.round(cf, 1).tolist(), "focal_from": str(d["focal_from"])},
+           **({"weapons": weapons} if weapons else {}),
            "quality": {**report, "camera_residual_px": round(float(np.nanmedian(d["residual_px"])), 2)},
            "data": base64.b64encode(np.concatenate(data).astype("<f4").tobytes()).decode()}
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)

@@ -5,6 +5,7 @@
  "start": 14.4, "end": 18.0, "fps": 12.5,
  "people": [[107, 200], [385, 215]],
  "uke_hakama": true,
+ "weapons": {"tori": "bokken", "uke": "bokken"},
  "hands": false,
- "note": "480 lines, side on, plain wall; at 15.5-16.5 s one is behind the other. The bokken are not captured. Hands are about 20 pixels: not read"
+ "note": "480 lines, side on, plain wall; at 15.5-16.5 s one is behind the other. Hands are about 20 pixels: not read"
 }

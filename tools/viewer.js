@@ -187,8 +187,13 @@ async function open(media) {
       boneObjs: meta.bones.map(n => fig.bones.get(n) || null),
       movingObjs: meta.moving.map(n => fig.bones.get(n) || null) });
   }
+  const weapons = (meta.weapons || []).map(w => {
+    const object = weaponMesh(w);
+    ui.world.add(object);
+    return { object, data: new Float32Array(Uint8Array.from(atob(w.data), c => c.charCodeAt(0)).buffer) };
+  });
   state.hands = null;
-  current = { media, slug, meta, data, figures, stride: perChar * meta.characters.length, nb, nm,
+  current = { weapons, media, slug, meta, data, figures, stride: perChar * meta.characters.length, nb, nm,
     phases: meta.phases.map(p => p.t), clip: media.dataset.clip || '' };
   ui.forClip.style.display = meta.camera ? '' : 'none';
   ui.beside.style.display = current.clip ? '' : 'none';
@@ -225,6 +230,21 @@ function close() {
   state.playing = false;
 }
 
+// A bokken or a jo as the tool draws it (src/weapons/Weapon.gd): from the butt along y, the edge to -z.
+function weaponMesh(w) {
+  const bokken = w.type === 'bokken';
+  const points = [...Array(13).keys()].map(i => new THREE.Vector3(0, w.length * i / 12, bokken ? 0.02 * (i / 12) ** 2 : 0));
+  const shape = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 24, bokken ? 0.0125 : 0.0115, 10);
+  const mesh = new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ color: 0xa0703a, roughness: 0.7 }));
+  for (const p of [points[0], points[12]]) {
+    const end = new THREE.Mesh(new THREE.SphereGeometry(bokken ? 0.0125 : 0.0115, 10, 8), mesh.material);
+    end.position.copy(p);
+    mesh.add(end);
+  }
+  mesh.castShadow = true;
+  return mesh;
+}
+
 const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
 const va = new THREE.Vector3(), vb = new THREE.Vector3();
 
@@ -257,6 +277,12 @@ function setTime(t) {
       bone.position.set(data[k0] + (data[k1] - data[k0]) * w, data[k0 + 1] + (data[k1 + 1] - data[k0 + 1]) * w,
         data[k0 + 2] + (data[k1 + 2] - data[k0 + 2]) * w);
     }
+  }
+  for (const { object, data: at } of current.weapons) {
+    va.fromArray(at, i0 * 7); vb.fromArray(at, i1 * 7);
+    object.position.lerpVectors(va, vb, w);
+    qa.fromArray(at, i0 * 7 + 3); qb.fromArray(at, i1 * 7 + 3);
+    object.quaternion.slerpQuaternions(qa, qb, w);
   }
   if (state.film) filmCamera();
   syncClip();
@@ -379,7 +405,8 @@ function frameView(kind) {
   if (state.hands) {
     const look = ui.camera.position.clone().sub(ui.controls.target).normalize();
     centroid(ui.controls.target);
-    ui.camera.position.copy(ui.controls.target).addScaledVector(look, 1.1);
+    const [a, b] = state.hands.map(bone => bone.getWorldPosition(new THREE.Vector3()));
+    ui.camera.position.copy(ui.controls.target).addScaledVector(look, 1.1 + 1.2 * a.distanceTo(b));
     ui.controls.update();
     followFrom.copy(ui.controls.target);
     return;

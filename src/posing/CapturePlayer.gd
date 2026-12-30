@@ -63,6 +63,8 @@ func step(n: int) -> void:
 func on_stage() -> bool:
 	if scene.characters.size() != capture.characters.size():
 		return false
+	if capture.weapons.any(func(w: Dictionary) -> bool: return scene.get_weapon(w["id"]) == null):
+		return false
 	for id in capture.characters:
 		var rig := scene.get_character(id)
 		if rig == null or not rig.as_captured or rig.limbs.values().any(func(l: Limb) -> bool: return l.mode == Limb.Mode.IK):

@@ -16,6 +16,7 @@ The recipe:
    "phases": [[0, "Hanmi"], [1.2, "Kuzushi"]], seconds from the start of the capture
    "uke_hakama": true, "swap": false, "smooth": 5, "focal": null,
    "tilt": 4,                          degrees the camera looks down, if the solve has it wrong
+   "weapons": {"tori": "bokken", "uke": "jo"},    what they hold in both hands (a bokken with the right hand in front)
    "hands": false}                     do not look at the hands close up (three times as quick)
 
 Writes captures/<slug>.json (the movement) and captures/build/<slug>.overlay.jpg (it, over the clip).
@@ -31,7 +32,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CAPTURES = os.path.join(ROOT, "captures")
 MOCAP = os.path.join(ROOT, "tools", "mocap")
 KEYS = {"name", "source", "clip", "start", "end", "fps", "people", "solo", "at", "phases", "uke_hakama", "swap",
-        "smooth", "focal", "tilt", "note", "attack", "technique", "hands"}
+        "smooth", "focal", "tilt", "note", "attack", "technique", "hands", "weapons"}
 
 
 def commands(recipe, slug, clip, a):
@@ -60,6 +61,12 @@ def commands(recipe, slug, clip, a):
     for t, name in r.get("phases", []):
         solve += ["--phase", "%g %s" % (t, name)]
     near = [] if r.get("hands") is False else [[os.path.join(MOCAP, "hands.py"), clip, npz]]
+    if r.get("weapons"):
+        sticks = [os.path.join(MOCAP, "weapons.py"), clip, npz, "--sheet", os.path.join(CAPTURES, "build", slug + ".weapons.jpg")]
+        for who, kind in r["weapons"].items():
+            sticks += ["--" + who, kind]
+    else:
+        solve += ["--no-weapons"]
     over = [os.path.join(MOCAP, "overlay.py"), clip, out, os.path.join(CAPTURES, "build", slug + ".overlay.jpg")]
     if near:
         over += ["--hands", os.path.join(CAPTURES, "build", slug + ".hands.jpg")]
@@ -67,7 +74,7 @@ def commands(recipe, slug, clip, a):
         over += ["--mp4", os.path.join(CAPTURES, "build", slug + ".overlay.mp4")]
     if a.track:
         return [cap + ["--track-only"]]
-    return ([] if a.solve else [cap] + near) + [solve, over]
+    return ([] if a.solve else [cap] + near) + ([sticks] if r.get("weapons") else []) + [solve, over]
 
 
 def main():
