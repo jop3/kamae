@@ -91,29 +91,51 @@ def main():
             shots[want[i]] = video.retrieve()[1]
         i += 1
     w, h = m["clip"]["size"]
-    W = 480
+    W = 640
     ratio = W / w
     T = int(round(h * ratio))
-    # From the side: at right angles to the clip's camera, level, over the whole of it.
-    hips = cap.x[:, :, [0, 2]].reshape(-1, 2)
-    mid = np.array([hips[:, 0].mean(), 0.8, hips[:, 1].mean()])
-    eye0, R0, _ = cap.camera(0)
+    # From the side: at right angles to the clip's camera, a little from above, as near as the two of them allow
+    # at their widest, and going with them.
+    P = np.stack([cap.pose(p)[1] for p in range(cap.people)], 1).reshape(cap.n, -1, 3)
+    mid = (P.min(1) + P.max(1)) / 2
+    sigma = 0.4 * cap.fps
+    kernel = np.exp(-0.5 * (np.arange(-int(3 * sigma), int(3 * sigma) + 1) / sigma) ** 2)
+    ends = len(kernel) // 2
+    mid = np.stack([np.convolve(np.pad(mid[:, a], ends, mode="edge"), kernel / kernel.sum(), "valid") for a in range(3)], 1)
+    mid[:, 1] = np.median(mid[:, 1])
+    R0 = cap.camera(0)[1]
     right = R0[:, 0] * [1, 0, 1]; right /= np.linalg.norm(right)
-    up = np.array([0, 1.0, 0]); back = right
-    Rs = np.stack([np.cross(up, back), up, back], 1)
-    reach = max(2.2, 1.3 * np.ptp(hips, axis=0).max() + 1.4)
+    back = right * np.cos(np.radians(10)) + np.array([0, np.sin(np.radians(10)), 0])
+    across = np.cross([0, 1.0, 0], back); across /= np.linalg.norm(across)
+    Rs = np.stack([across, np.cross(back, across), back], 1)
+    far = 7.0
+    q = (P - mid[:, None]) @ Rs
+    room = 0.16                          # metres round the joints, for the head, hands and feet beyond them
+    depth = far - q[..., 2]
+    zoom = min((W / 2) / ((np.abs(q[..., 0]) + room) / depth).max(), (T / 2) / ((np.abs(q[..., 1]) + room) / depth).max())
+
+    def mat(img, e):
+        """The mat, with a line every metre, so that it shows when they move over it."""
+        def line(a, b):
+            c = (np.array([a, b]) - e) @ Rs
+            if (c[:, 2] < -0.5).all():
+                uv = np.stack([c[:, 0] / -c[:, 2] * zoom + W / 2, -c[:, 1] / -c[:, 2] * zoom + T / 2], 1)
+                cv2.line(img, *[tuple(int(v) for v in x) for x in uv], (165, 190, 175), 1, cv2.LINE_AA)
+        img[:] = (190, 215, 200)
+        n = 5
+        o = np.round([e[0] - back[0] * far, e[2] - back[2] * far])
+        for v in range(-n, n + 1):
+            line([o[0] + v, 0, o[1] - n], [o[0] + v, 0, o[1] + n])
+            line([o[0] - n, 0, o[1] + v], [o[0] + n, 0, o[1] + v])
 
     def tile(k):
         eye, R, f = cap.camera(k)
         img = cv2.resize(shots[k], (W, T)) if k in shots else np.zeros((T, W, 3), np.uint8)
         left = draw(img, cap, k, eye, R, f, (W / 2, T / 2), ratio)
-        side = np.full((T, W, 3), 235, np.uint8)
-        d = 2 * reach
-        e = mid + right * d
-        g = W * d / (2 * reach)
-        y = int(T / 2 + 0.8 * g / d)
-        cv2.rectangle(side, (0, y), (W, T), (190, 215, 200), -1)
-        side = draw(side, cap, k, e, Rs, g, (W / 2, T / 2))
+        side = np.zeros((T, W, 3), np.uint8)
+        e = mid[k] + back * far
+        mat(side, e)
+        side = draw(side, cap, k, e, Rs, zoom, (W / 2, T / 2))
         out = np.hstack([left, side])
         cv2.putText(out, "%.2f s" % (k / cap.fps), (8, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2, cv2.LINE_AA)
         return out
