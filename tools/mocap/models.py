@@ -162,16 +162,25 @@ class Body:
         self.decoder = _session(path(DECODER))
         self.outputs = ["shape", "model_params", "cam_t", "kp3d", "kp2d"]
 
-    def __call__(self, image, box, focal):
+    def __call__(self, image, box, focal, roll=0.0):
+        """roll: degrees the picture is turned (about its middle) before it is looked at; what is seen is turned
+        back, but for model_params, whose body is still turned: solve.py undoes it."""
         import cv2
         H, W = image.shape[:2]
+        c = np.array([W / 2, H / 2])
+        t = np.radians(roll)
+        Q = np.array([[np.cos(t), -np.sin(t)], [np.sin(t), np.cos(t)]])
+        if roll:
+            corners = (np.array([[box[a], box[b]] for a in (0, 2) for b in (1, 3)]) - c) @ Q.T + c
+            box = np.r_[corners.min(0), corners.max(0)]
         # A square crop, 1.25 times the box, person-shaped (3:4) first: the reference's own framing.
         w, h = (box[2] - box[0]) * 1.25, (box[3] - box[1]) * 1.25
         side = max(h, w / 0.75)
         cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
         a = CROP / side
         M = np.array([[a, 0, CROP / 2 - a * cx], [0, a, CROP / 2 - a * cy]], np.float32)
-        crop = cv2.warpAffine(image, M, (CROP, CROP), flags=cv2.INTER_AREA if a < 1 else cv2.INTER_LINEAR)
+        turned = np.c_[M[:, :2] @ Q, M[:, :2] @ (c - Q @ c) + M[:, 2]].astype(np.float32)
+        crop = cv2.warpAffine(image, turned, (CROP, CROP), flags=cv2.INTER_AREA if a < 1 else cv2.INTER_LINEAR)
         crop = crop[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255
         px, py = W / 2, H / 2
         u = ((np.arange(CROP) - M[0, 2]) / a - px) / focal
@@ -185,7 +194,13 @@ class Body:
             "bbox_center": f32([[cx, cy]]), "bbox_scale": f32([side]),
             "cam_int": f32([[[focal, 0, px], [0, focal, py], [0, 0, 1]]]),
             "affine": M[None], "crop_size": f32([[CROP, CROP]])})
-        return {k: v[0] for k, v in zip(self.outputs, out)}
+        out = {k: v[0] for k, v in zip(self.outputs, out)}
+        if roll:
+            Q3 = np.eye(3); Q3[:2, :2] = Q
+            out["cam_t"] = out["cam_t"] @ Q3
+            out["kp3d"] = out["kp3d"] @ Q3
+            out["kp2d"] = (out["kp2d"] - c) @ Q + c
+        return out
 
 
 class Outliner:

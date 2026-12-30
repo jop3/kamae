@@ -6,8 +6,8 @@
 
 Takes seconds, so it can be repeated with other settings. In order:
   1. One body per person: the median of what every frame thought their build was.
-  2. Turning: each joint's rotation over time, smoothed, frames that disagree with the ones around
-     them given no weight (a person hidden behind the other is guessed at, and the guess jumps).
+  2. Of the readings of every frame, the ones that lie on the person and move as a body does (readings.py).
+     Turning: each joint's rotation over time, smoothed; where a person is hidden the movement goes on.
   3. Which way is up and where the mat is, from the feet and from people standing.
   4. Kamae's skeleton with that person's proportions, following those rotations.
   5. Where each person is: on the line of sight that puts them over their picture, at the distance
@@ -30,6 +30,7 @@ from scipy.spatial.transform import Rotation as Rot
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import models
+import readings
 import rig as rigmod
 
 FLIP = np.diag([1.0, -1.0, -1.0])      # MHR's axes (y up, z to the viewer) to a camera's (y down, z away)
@@ -78,81 +79,36 @@ def penalty(cutoff, fps):
     return 1.0 / (2 - 2 * np.cos(omega)) ** 2
 
 
-OUTLINE = list(range(0, 21)) + [41, 62, 69]    # keypoints that outline a person: no fingers
+def believe(d):
+    """One reading for every person and frame (readings.choose), and how much it counts [n, m]: nothing
+    where the person is hidden or nothing read there fits the frames around it."""
+    n, m = d["have"].shape[:2]
+    w = np.zeros((n, m))
+    out = {k: np.zeros((n, m) + d[k].shape[3:]) for k in ("shape", "params", "cam_t", "kp3d", "kp2d", "roll")}
+    for p in range(m):
+        pick = readings.choose(d["have"][:, p], d["fit"][:, p], d["kp3d"][:, p], d["cam_t"][:, p], d["R"], float(d["fps"]))
+        known = np.nonzero(pick >= 0)[0]
+        if len(known) == 0:
+            raise SystemExit("nothing read of %s can be believed; look at the .track.jpg" % ("tori", "uke")[p])
+        for t in range(n):
+            near = t if pick[t] >= 0 else known[np.argmin(np.abs(known - t))]
+            for k in out:
+                out[k][t, p] = d[k][near, p, pick[near]]
+            if pick[t] >= 0:
+                w[t, p] = np.clip((d["fit"][t, p, pick[t]] - 0.25) / 0.5, 0.1, 1.0)
+    d.update(out)
+    return w
 
 
-def in_their_box(d):
-    """How much of the body found lies where that person was looked for [T, M]: a body found on
-    somebody else next to them does not count."""
-    k = d["kp2d"][:, :, OUTLINE]
-    b = d["box"]
-    m = 0.1 * np.maximum(b[:, :, 2] - b[:, :, 0], b[:, :, 3] - b[:, :, 1])[..., None]
-    lo, hi = b[:, :, None, :2] - m[..., None], b[:, :, None, 2:] + m[..., None]
-    return ((k > lo) & (k < hi)).all(-1).mean(-1)
-
-
-def doubtful(d):
-    """Weight per frame and person. Two people one behind the other can both be read off the one in
-    front: where both tracks lie over each other, the one that jumped to get there is not believed."""
-    n, m = d["detected"].shape
-    w = np.where(d["detected"], 1.0, 0.5)
-    w[in_their_box(d) < 0.6] = 0.0
-    if m < 2:
-        return w, []
-    body = list(range(5, 15))
-    k = d["kp2d"][:, :, body]
-    size = np.maximum(d["box"][:, :, 3] - d["box"][:, :, 1], 1)
-    apart = np.linalg.norm(k[:, 0] - k[:, 1], axis=2).mean(1) / size.max(1)
-    clash = np.where(apart < 0.09)[0]
-    good = [0, 0]
-    for t in range(n):
-        if t in clash:
-            jump = [np.linalg.norm(d["kp3d"][t, p, body] - d["kp3d"][good[p], p, body], axis=1).mean() / (1 + 0.3 * (t - good[p])) for p in (0, 1)]
-            lose = int(np.argmin(w[t])) if w[t].min() == 0 else int(np.argmax(jump))
-            w[t, lose] = 0.0
-            good[1 - lose] = t
-        else:
-            good = [t, t]
-    return w, clash.tolist()
-
-
-def identities(d, clash, swaps, fps):
-    """Who is who after one has been behind the other: per frame, whether the two tracks have
-    changed places. Two tracks that lie over each other lose who they were, so on the far side of
-    every such stretch the two people are matched to who they were before it, by where they are, how
-    they stand, which way they face and what they wear. `swaps`: times given by hand, which settle it."""
-    n = len(d["params"])
-    flip = np.zeros(n, bool)
-    notes = []
-    sure = np.array([t not in set(clash) for t in range(n)])
-    R = np.transpose(d["R"], (0, 2, 1))
-    at = np.einsum("tij,tpj->tpi", R, d["cam_t"])                      # in the first frame's axes
-    body = np.einsum("tij,tpkj->tpki", R, d["kp3d"][:, :, 5:15])
-    body = body - body[:, :, 4:6].mean(2, keepdims=True)
-    ok = np.where(sure)[0]
-    for a, b in zip(ok, ok[1:]):
-        if b - a == 1 and np.linalg.norm(at[b] - at[a], axis=1).max() < 0.6:
-            continue
-        gap = (b - a) / fps
-        before = [t for t in ok if a - 3 < t <= a]
-        after = [t for t in ok if b <= t < b + 3]
-
-        def far(p, q):
-            x = np.mean([at[t, p] for t in before], 0) - np.mean([at[t, q] for t in after], 0)
-            x = x * [1, 1, 0.5]      # depth is the weakest thing a picture tells
-            shape = np.linalg.norm(body[a, p] - body[b, q], axis=1).mean()
-            wear = np.linalg.norm(np.mean([d["clothes"][t, p] for t in before], 0) - np.mean([d["clothes"][t, q] for t in after], 0)) if "clothes" in d else 0
-            return np.linalg.norm(x) / (0.4 + gap) + shape / (0.2 + 0.4 * gap) + wear / 25.0
-        same, crossed = far(0, 0) + far(1, 1), far(0, 1) + far(1, 0)
-        turned = crossed < same
-        if turned:
-            flip[b:] ^= True
-        notes.append((a / fps, b / fps, bool(turned), abs(same - crossed) / (same + crossed)))
-    if swaps is not None:
-        flip[:] = False
-        for t in swaps:
-            flip[int(round(t * fps)):] ^= True
-    return flip, notes
+def turned_back(roll, pos, quat):
+    """A body read off a picture turned by `roll` degrees, as it is in the picture itself."""
+    t = np.radians(np.asarray(roll, float))
+    M = np.tile(np.eye(3), (len(t), 1, 1))
+    M[:, 0, 0] = M[:, 1, 1] = np.cos(t)
+    M[:, 0, 1], M[:, 1, 0] = np.sin(t), -np.sin(t)
+    M = FLIP @ M @ FLIP
+    k = quat.shape[1]
+    return np.einsum("tij,tkj->tki", M, pos), (Rot.from_matrix(np.repeat(M, k, 0)) * Rot.from_quat(quat.reshape(-1, 4))).as_quat().reshape(-1, k, 4)
 
 
 def translation(P, uv, f, c):
@@ -311,8 +267,6 @@ def main():
     ap.add_argument("capture"); ap.add_argument("out")
     ap.add_argument("--name"); ap.add_argument("--source", default="")
     ap.add_argument("--swap", action="store_true", help="the first person is Uke")
-    ap.add_argument("--swap-at", type=float, action="append", metavar="SECONDS",
-                    help="the figures change places from here on: overrules what was worked out (repeat; -1 for never)")
     ap.add_argument("--uke-hakama", action="store_true", help="Uke wears a hakama too")
     ap.add_argument("--tilt", type=float, help="degrees the camera looks down in the first frame, when you know better")
     ap.add_argument("--fps", type=float, default=30.0)
@@ -325,8 +279,10 @@ def main():
     if n < 5:
         raise SystemExit("too short: %d frames" % n)
     order = [1, 0] if a.swap and m == 2 else list(range(m))
-    for k in ("shape", "params", "cam_t", "kp3d", "kp2d", "box", "clothes", "detected"):
-        d[k] = d[k][:, order].astype(float) if k != "detected" else d[k][:, order]
+    if "have" not in d:
+        raise SystemExit("%s is of an older kind; capture it again" % a.capture)
+    for k in ("shape", "params", "cam_t", "kp3d", "kp2d", "box", "detected", "have", "roll", "fit"):
+        d[k] = d[k][:, order]
     W, H = d["size"]
     c = np.array([W / 2, H / 2])
     ids = ["tori", "uke1"][:m]
@@ -334,18 +290,11 @@ def main():
     B = len(r.names)
     J = np.array([rigmod.MHR[b] for b in r.names])
     mhr = models.Mhr()
-    w, clash = doubtful(d)
-    if m == 2:
-        # Boxes put right by hand (capture.py --at) say who is who; tracks left alone may have swapped.
-        given = ([] if bool(d.get("by_hand", False)) else None) if a.swap_at is None else [t for t in a.swap_at if t >= 0]
-        flip, notes = identities(d, clash, given, fps)
-        for t0, t1, turned, margin in notes:
-            print("one behind the other %.2f-%.2f s: %s, %s" % (t0, t1, "the tracks had changed places" if turned else "each came out as they went in",
-                  "clear" if margin > 0.25 else "NOT SURE, look at the overlay (--swap-at)"))
-        for k in ("shape", "params", "cam_t", "kp3d", "kp2d", "box", "detected", "clothes"):
-            if k in d:
-                d[k][flip] = d[k][flip][:, ::-1]
-        w[flip] = w[flip][:, ::-1]
+    w = believe(d)
+    for p in range(m):
+        gaps = [g for g in np.split(np.nonzero(w[:, p] == 0)[0], np.nonzero(np.diff(np.nonzero(w[:, p] == 0)[0]) > 1)[0] + 1) if len(g)]
+        if gaps:
+            print("%s is hidden, and moves on through it: %s s" % (ids[p], ", ".join("%.2f-%.2f" % (g[0] / fps, g[-1] / fps) for g in gaps)))
 
     rest_p, rest_q = (x[0] for x in mhr(np.zeros(45), np.zeros(204)))
     people = []
@@ -354,9 +303,9 @@ def main():
         shape = np.median(d["shape"][good, p], 0)
         build = np.median(d["params"][good, p][:, SCALES], 0)
         params = d["params"][:, p].copy()
-        raw_p, _ = mhr(d["shape"][:, p], params)
+        raw_p, _ = turned_back(d["roll"][:, p], *mhr(d["shape"][:, p], params))
         params[:, SCALES] = build
-        pos, quat = mhr(shape, params)
+        pos, quat = turned_back(d["roll"][:, p], *mhr(shape, params))
         still = np.zeros(204); still[SCALES] = build
         bp, bq, bv = (x[0] for x in mhr(shape, still, vertices=True))
         height = bv[:, 1].max() - bv[:, 1].min()
@@ -466,7 +415,7 @@ def main():
     if links:
         X, planted = place(rel, obs, cam_R, d["focal"], c, low, sole, start, w, h, fps, links)
 
-    write(a, d, r, people, ids, X, cam_R, h, fps, W, H, c, seen_b, obs, w, clash)
+    write(a, d, r, people, ids, X, cam_R, h, fps, W, H, c, seen_b, obs, w)
 
 
 def swing(have, want):
@@ -514,7 +463,7 @@ def align(r, rest_p, name):
     return out
 
 
-def write(a, d, r, people, ids, X, cam_R, h, fps, W, H, c, seen_b, obs, w, clash):
+def write(a, d, r, people, ids, X, cam_R, h, fps, W, H, c, seen_b, obs, w):
     n, m, B = len(X[0]), len(people), len(r.names)
     t_in = np.arange(n) / fps
     duration = float(t_in[-1])
@@ -554,7 +503,7 @@ def write(a, d, r, people, ids, X, cam_R, h, fps, W, H, c, seen_b, obs, w, clash
                           "overlay_error_pct_of_height": round(float(100 * np.median(off[w[:, p] > 0])), 2),
                           "overlay_error_worst_frame_pct": round(float(100 * np.median(off, 1).max()), 2),
                           "under_mat_before_lift_cm": round(float(100 * max(0, -low.min())), 1),
-                          "frames_guessed": int((w[:, p] == 0).sum()), "frames_not_detected": int((w[:, p] == 0.5).sum())}
+                          "frames_guessed": int((w[:, p] == 0).sum())}
         ground = root * [1, 0, 1]
         hips = (root - ground) / q["scale"]
         per.append(np.concatenate([ground, np.tile([0, 0, 0, 1.0], (N, 1)), L.reshape(N, -1), hips], 1))
@@ -576,8 +525,7 @@ def write(a, d, r, people, ids, X, cam_R, h, fps, W, H, c, seen_b, obs, w, clash
            "bones": r.names, "moving": ["Hips"], "phases": sorted(phases, key=lambda x: x["t"]),
            "camera": {"position": np.round(-centre + [0, h, 0], 4).tolist(), "rotation": np.round(cq, 5).tolist(),
                       "focal": np.round(cf, 1).tolist(), "focal_from": str(d["focal_from"])},
-           "quality": {**report, "overlapping_s": [round(t / fps, 2) for t in clash],
-                       "camera_residual_px": round(float(np.nanmedian(d["residual_px"])), 2)},
+           "quality": {**report, "camera_residual_px": round(float(np.nanmedian(d["residual_px"])), 2)},
            "data": base64.b64encode(np.concatenate(data).astype("<f4").tobytes()).decode()}
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with open(a.out, "w") as f:

@@ -14,7 +14,7 @@ The recipe:
    "people": [[340, 250], [270, 200]], a point on Tori, then on Uke, in the first frame; or "solo": true
    "at": ["2.56 uke 198,190,356,328"], where the tracking is wrong
    "phases": [[0, "Hanmi"], [1.2, "Kuzushi"]], seconds from the start of the capture
-   "uke_hakama": true, "swap": false, "swap_at": [], "smooth": 5, "focal": null,
+   "uke_hakama": true, "swap": false, "smooth": 5, "focal": null,
    "tilt": 4}                          degrees the camera looks down, if the solve has it wrong
 
 Writes captures/<slug>.json (the movement) and captures/build/<slug>.overlay.jpg (it, over the clip).
@@ -29,7 +29,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CAPTURES = os.path.join(ROOT, "captures")
 MOCAP = os.path.join(ROOT, "tools", "mocap")
-KEYS = {"name", "source", "clip", "start", "end", "fps", "people", "solo", "at", "phases", "uke_hakama", "swap", "swap_at",
+KEYS = {"name", "source", "clip", "start", "end", "fps", "people", "solo", "at", "phases", "uke_hakama", "swap",
         "smooth", "focal", "tilt", "note"}
 
 
@@ -56,8 +56,6 @@ def commands(recipe, slug, clip, a):
         solve += ["--swap"]
     if r.get("uke_hakama"):
         solve += ["--uke-hakama"]
-    for t in r.get("swap_at", []):
-        solve += ["--swap-at=%g" % t]
     for t, name in r.get("phases", []):
         solve += ["--phase", "%g %s" % (t, name)]
     over = [os.path.join(MOCAP, "overlay.py"), clip, out, os.path.join(CAPTURES, "build", slug + ".overlay.jpg")]

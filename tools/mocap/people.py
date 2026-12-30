@@ -84,8 +84,9 @@ def chain(found, first, keys, fps, mat, partner=None):
         if near is not None:
             d = np.hypot(x - near[i, 0], max(abs(z - near[i, 1]) - 0.12 * z, 0))
             own += (max(d - 1.4, 0) / 0.45) ** 2
-        if i not in keys and any(o[4] > 0.6 * b[4] and overlap(o, b) > 0.75 and overlap(b, o) < 0.7 for o in found[i]):
-            own += 1.2                   # a box with a smaller one in it: two people, or one and a half
+        within = [overlap(b, o) for o in found[i] if o[4] > 0.6 * b[4] and overlap(o, b) > 0.75 and overlap(b, o) < 0.7]
+        if i not in keys and (max(within, default=0) > 0.35 or sum(x > 0.12 for x in within) > 1):
+            own += 1.2                   # a box with others in it: two people, or one and a half
         if i in keys:
             own = -5.0
         if i == 0:
@@ -140,55 +141,66 @@ def overlap(a, b):
 
 
 class People:
-    """boxes [n, m, 4]; seen [n, m]: found, not guessed at; low: outlines, as logits [n, m, 256, 256];
+    """boxes [n, m, 4]; seen [n, m]: found, not guessed at; low: outlines, as logits [n, m, 256, 256]; sure [n, m];
     alone(i, k): frame i with only person k in the room, as far as the room is known."""
 
-    def __init__(self, shots, fps, dets, first, keys, view, nets, detect, say=print):
-        self.shots, self.n, self.m = shots, len(shots), len(first)
+    KEEP = ("low", "sure", "boxes", "seen")
+
+    def __init__(self, shots, fps, dets, first, keys, view, nets=None, detect=None, known=None, say=print):
+        """known: what an earlier run found ({name: array} of KEEP), for the same frames, people and keys."""
+        self.shots, self.n, self.m, self.dets = shots, len(shots), len(first), dets
         self.h, self.w = shots[0][1].shape[:2]
+        self.R, self.focal, self._bg = view["R"], view["focal"], {}
+        if known is not None:
+            for x in self.KEEP:
+                setattr(self, x, known[x])
+        else:
+            self.find(shots, fps, dets, first, keys, nets() if callable(nets) else nets, detect, say)
+        self.make_room()
+
+    def make_room(self):
+        n, w, h = self.n, self.w, self.h
+        everybody = []
+        for i in range(n):
+            a = np.zeros((h, w), np.uint8)
+            for k in range(self.m):
+                a |= self.mask(i, k)
+            a = cv2.dilate(a, np.ones((2 * (h // 70) + 1,) * 2, np.uint8))
+            for b in self.dets[i]:
+                e = 0.05 * (b[3] - b[1])
+                a[max(int(b[1] - e), 0):int(b[3] + e), max(int(b[0] - e), 0):int(b[2] + e)] = 1
+            everybody.append(a > 0)
+        self.room, self._bg = roommod.Room(self.shots, everybody, self.R, self.focal), {}
+
+    def find(self, shots, fps, dets, first, keys, nets, detect, say):
         n, m, w, h = self.n, self.m, self.w, self.h
-        self.dets = dets
         start = []
         for k in range(m):
             p = {0: (first[k], [], [])}
             p.update({i: (b, [], []) for i, b in keys[k].items()})
             start.append(p)
-        say("following the outlines of %d people through %d frames" % (m, n))
+        say("following the outlines of %d people through %d frames (about %.0f min)" % (m, n, n * (2.5 + 2 * m) / 60 / 1.3))
         f = follow.Follower(nets, shots)
         self.low, self.sure, _ = f.follow(start)
         del f
-        everybody = []
-        for i in range(n):
-            a = np.zeros((h, w), np.uint8)
-            for k in range(m):
-                a |= self.mask(i, k)
-            a = cv2.dilate(a, np.ones((2 * (h // 70) + 1,) * 2, np.uint8))
-            for b in dets[i]:
-                e = 0.05 * (b[3] - b[1])
-                a[max(int(b[1] - e), 0):int(b[3] + e), max(int(b[0] - e), 0):int(b[2] + e)] = 1
-            everybody.append(a > 0)
-        self.room = roommod.Room(shots, everybody, view["R"], view["focal"])
-        self._bg = {}
+        self.make_room()
         self.boxes, self.seen = np.zeros((n, m, 4)), np.zeros((n, m), bool)
-        R, focal = view["R"], view["focal"]
-        # In front is whoever is followed most surely; they are done.
-        steady_ = [np.mean(self.sure[:, k] > 0.75) for k in range(m)]
-        self.front = int(np.argmax(steady_))
-        for k in sorted(range(m), key=lambda k: -steady_[k]):
+        firm = [np.mean(self.sure[:, k] > 0.75) for k in range(m)]
+        front = int(np.argmax(firm))                        # whoever is in front is followed most surely
+        for k in sorted(range(m), key=lambda k: -firm[k]):
             H = first[k][3] - first[k][1]
-            if m == 2 and k != self.front:
-                say("looking for %s without the other in front" % ("tori", "uke")[k])
+            way = {0: first[k], **keys[k]}
+            if m == 2 and k != front and (self.sure[:, k] < 0.7).any():
+                say("looking for %s again with the other one taken out" % ("tori", "uke")[k])
                 clear, found = [], []
                 for i in range(n):
                     img = self.erased(i, 1 - k)
                     clear.append((shots[i][0], img))
                     found.append(self.look(detect, img, i, 1 - k))
-                self.found = found
-                way = chain(found, first[k], keys[k], fps, Mat(dets, first, R, focal, (w, h)), self.boxes[:, 1 - k])
+                way = chain(found, first[k], keys[k], fps, Mat(dets, first, self.R, self.focal, (w, h)), self.boxes[:, 1 - k])
                 guess = between(way, n)
                 f = follow.Follower(nets, clear)
-                prompts = {0: (first[k], [], [])}
-                last = 0
+                prompts, last = {0: (first[k], [], [])}, 0
                 for i in sorted(way):
                     if i and (i in keys[k] or way[i][4] > 0.5 and i - last >= max(2, fps / 5)):
                         prompts[i] = (way[i][:4], [], [])
@@ -198,19 +210,21 @@ class People:
                 del f
                 self.low[:, k] = np.where(self.low[:, 1 - k] > 0, np.minimum(low[:, 0], -4), low[:, 0])
                 self.sure[:, k] = sure[:, 0]
-                self.way = way
-            else:
-                way = {0: first[k], **keys[k]}
-                guess = None
             box = {}
             for i in range(n):
                 b = outline_box(self.mask(i, k)) if self.sure[i, k] > 0.45 else None
                 if i in keys[k]:
                     b = keys[k][i]
-                elif i in way and len(way[i]) > 4 and way[i][4] > 0.35:
+                elif i in way and len(way[i]) > 4 and way[i][4] > 0.35 and (b is None or self.sure[i, k] < 0.85):
                     b = way[i][:4] if b is None else np.r_[np.minimum(b[:2], way[i][:2]), np.maximum(b[2:], way[i][2:4])]
                 if b is not None:
-                    box[i] = b
+                    box[i] = np.array(b[:4], float)
+            # A scrap of somebody is no box of them.
+            area = {i: (b[2] - b[0]) * (b[3] - b[1]) for i, b in box.items()}
+            for i in list(box):
+                around = [area[t] for t in area if 0 < abs(t - i) <= max(3, fps / 3)]
+                if i and i not in keys[k] and around and area[i] < 0.3 * np.median(around):
+                    del box[i]
             self.boxes[:, k] = between(box, n)
             self.seen[list(box), k] = True
 

@@ -9,6 +9,8 @@ from scipy.spatial.transform import Rotation as Rot
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "mocap"))
 import capture
+import people
+import readings
 import rig as rigmod
 import solve
 
@@ -34,35 +36,59 @@ def test_rig():
     check(abs(low) < 0.02, "with its soles on the floor (%.1f mm)" % (low * 1000))
 
 
-def test_track():
-    n = 40
-    tori = np.array([[100 + 4 * t, 50, 180 + 4 * t, 300] for t in range(n)], float)
-    uke = np.array([[400 - 4 * t, 60, 470 - 4 * t, 290] for t in range(n)], float)
-    dets = []
+def seen_from(x, z, tall=1.0, size=(640, 480), f=800.0, h=0.8, H=1.7):
+    """The box of somebody at x, z metres, from a level camera h body heights up."""
+    s = f / z
+    y = size[1] / 2 + h * H * s
+    return [size[0] / 2 + (x - 0.2) * s, y - tall * H * s, size[0] / 2 + (x + 0.2) * s, y]
+
+
+def test_chain():
+    """Uke walks behind Tori and out on the other side, falls and is not found for a while; two people dressed
+    alike stand farther back, right where the picture has Uke for a moment."""
+    n, fps = 40, 12.5
+    uke = [seen_from(-0.8 + 0.05 * t, 5.0) for t in range(n)]
+    tori = np.array([seen_from(0.1, 4.0)] * n)
+    dets, found = [], []
     for t in range(n):
-        d = [list(tori[t]) + [0.9]]
-        if not 12 <= t <= 30:           # behind Tori and then on the mat: not found
-            d.append(list(uke[t]) + [0.8])
-        d.append([600, 100, 640, 200, 0.7])    # somebody else on the mat
-        dets.append(np.array(d))
-    boxes, seen = capture.track(dets, [tori[0], uke[0]], [{}, {21: uke[21]}])
-    check(np.abs(boxes[:, 0] - tori).max() < 1e-6 and seen[:, 0].all(), "whoever is found on every frame is followed")
-    check(np.abs(boxes[:, 1] - uke).max() < 12, "whoever is lost is looked for on the way to where they turn up (%.0f px off at most)" % np.abs(boxes[:, 1] - uke).max())
-    check(np.array_equal(boxes[21, 1], uke[21]) and not seen[14, 1], "a box given by hand stands, and guesses are marked")
+        others = [seen_from(0.6, 9.0) + [0.9], seen_from(1.4, 9.5) + [0.9]]
+        dets.append(np.array([list(tori[t]) + [0.9]] + others))
+        found.append([np.array(b) for b in others] + ([np.array(uke[t] + [0.6])] if not 14 <= t <= 26 else []))
+    mat = people.Mat(dets, [tori[0], uke[0]], np.tile(np.eye(3), (n, 1, 1)), np.full(n, 800.0), (640, 480))
+    x, z, up = mat([(0, tori[0]), (0, seen_from(0, 9.0))]).T
+    check(abs(z[1] / z[0] - 9 / 4) < 0.25, "people standing say how far away a box is (%.2f times as far, truly 2.25)" % (z[1] / z[0]))
+    way = people.chain(found, uke[0], {}, fps, mat, tori)
+    right = [t for t in way if np.allclose(way[t][:4], uke[t])]
+    check(len(right) == len(way) and len(way) >= 24, "somebody farther back is not taken for the one who went behind (%d sightings, %d right)" % (len(way), len(right)))
+
+
+def test_readings():
+    """A body turning slowly; some frames read as another body, some have a right second reading."""
+    n, fps = 30, 12.5
+    rng = np.random.default_rng(3)
+    base = rng.uniform([-0.3, -0.8, -0.2], [0.3, 0.8, 0.2], (70, 3))
+    true = np.stack([base @ Rot.from_euler("y", 4 * t, degrees=True).as_matrix().T for t in range(n)])
+    kp = np.zeros((n, 2, 70, 3)); have = np.zeros((n, 2), bool); fit = np.zeros((n, 2))
+    kp[:, 0], have[:, 0], fit[:, 0] = true + rng.normal(0, 0.02, true.shape), True, 0.85
+    other = rng.uniform([-0.3, -0.8, -0.2], [0.3, 0.8, 0.2], (70, 3))
+    for t in (8, 9, 10, 18, 19):
+        kp[t, 0] = other                # well on the outline, but not how the body was a moment ago
+    for t in (18, 19):
+        kp[t, 1], have[t, 1], fit[t, 1] = true[t], True, 0.7
+    pick = readings.choose(have, fit, kp, np.tile([0, 0, 5.0], (n, 2, 1)), np.tile(np.eye(3), (n, 1, 1)), fps)
+    check((pick[[8, 9, 10]] == -1).all() and (pick[[18, 19]] == 1).all() and (np.delete(pick, [8, 9, 10, 18, 19]) == 0).all(),
+          "a body does not jump: the reading that moves on is taken, or none")
     keys = capture.key_boxes(["1.02 uke 1,2,30,40"], ["tori", "uke"], [0.0, 0.5, 1.0])
     check(list(keys[1]) == [2] and not keys[0], "--at names a person and the nearest frame")
 
 
-def test_doubt():
-    kp = np.zeros((2, 2, 70, 2)); rng = np.random.default_rng(1)
-    box = np.array([[[0, 0, 100, 200], [300, 0, 400, 200]]] * 2, float)
-    for t in range(2):
-        for p in range(2):
-            kp[t, p] = rng.uniform([10, 10], [90, 190], (70, 2)) + [300 * p, 0]
-    kp[1, 1] = kp[1, 0]                 # Uke read off Tori
-    d = {"kp2d": kp, "kp3d": np.zeros((2, 2, 70, 3)), "box": box, "detected": np.ones((2, 2), bool)}
-    w, _ = solve.doubtful(d)
-    check(w[0].min() == 1 and w[1, 1] == 0 and w[1, 0] == 1, "a body found on the other person is not believed")
+def test_turned():
+    pos = np.random.default_rng(4).normal(size=(1, 5, 3)); q = Rot.random(5, random_state=1).as_quat()[None]
+    t = np.radians(90); Q = np.array([[np.cos(t), -np.sin(t), 0], [np.sin(t), np.cos(t), 0], [0, 0, 1]])
+    F = solve.FLIP
+    turned = pos @ F @ Q.T @ F, (Rot.from_matrix(F @ Q @ F) * Rot.from_quat(q[0])).as_quat()[None]
+    p2, q2 = solve.turned_back([90.0], *turned)
+    check(np.abs(p2 - pos).max() < 1e-6 and (Rot.from_quat(q2[0]).inv() * Rot.from_quat(q[0])).magnitude().max() < 1e-6, "a body read in a turned picture is turned back")
 
 
 def test_smooth():
