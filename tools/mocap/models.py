@@ -3,12 +3,12 @@
   person boxes   YOLOX-m, HumanArt (OpenMMLab, Apache-2.0)
   outlines       SAM 2.1 tiny with its memory (Meta, Apache-2.0), as exported in
                  huggingface.co/square-zero-labs/sam2.1-tiny-video-onnx
-  body           SAM 3D Body, DINOv3-H+ (Meta, SAM License: commercial use allowed), as exported in
+  body, hands    SAM 3D Body, DINOv3-H+ (Meta, SAM License: commercial use allowed), as exported in
                  huggingface.co/fernandotonon/QtMeshEditor-sam3dbody-onnx
   skeleton       MHR, the Momentum Human Rig (Meta, Apache-2.0)
 
 Nothing of them is in the repository: `python3 tools/mocap/models.py` downloads them (about
-3.9 GB) into $KAMAE_MODELS, default ~/.cache/kamae, checked against the digests below.
+4.2 GB) into $KAMAE_MODELS, default ~/.cache/kamae, checked against the digests below.
 """
 import hashlib
 import os
@@ -27,6 +27,8 @@ SHA256 = {
     "sam3d_backbone.onnx.data": "479e7da52d115344a3fd3e7711dae58176f68c723486e80ba2c3efc046f4dbc6",
     "sam3d_decoder.onnx": "b47971ea3f1cd7533f4a0d6ef7113db8bfb1e0a4726019d2fe3ebd9801440c47",
     "mhr_body.onnx": "1b5eea8284226dbee296968d89605cceb463f278f5ecdb73f59cba26fed71359",
+    "sam3d_hand_decoder.onnx": "51687f413ef69f5026831b8b1cd61b2a308b2982cecbd8bd0b7ef59084923aed",
+    "sam3d_hand_fuse.onnx": "9e8848827b90b13a3854f87ba0380a0ef3fd7cd6bc8c8c18df2bdfc0e37fc743",
     "LICENSE-SAM.txt": "b3a5a0e2d973ab80e6610ccf1cffc40756050d0ace3cd4fec879b3ec290b2e9b",
 }
 OUTLINES = "https://huggingface.co/square-zero-labs/sam2.1-tiny-video-onnx/resolve/main/"
@@ -39,6 +41,7 @@ OUTLINES_SHA256 = {
     "sam2_constants.json": ("constants.json", "172edc70e892aab0aef6caedf97b8e4091fbf6c5d26dac5fd9ea69d093d927d3"),
 }
 DECODER = "sam3d_decoder.kamae.onnx"   # the export, repaired and folded (repair_decoder)
+HAND_DECODER = "sam3d_hand_decoder.kamae.onnx"
 CROP = 512
 
 
@@ -84,9 +87,11 @@ def fetch():
         os.remove(part)
     if not os.path.exists(path(DECODER)):
         repair_decoder()
+    if not os.path.exists(path(HAND_DECODER)):      # this one was exported whole
+        repair_decoder("sam3d_hand_decoder.onnx", HAND_DECODER, places=0)
 
 
-def repair_decoder():
+def repair_decoder(name="sam3d_decoder.onnx", to=DECODER, places=24):
     """The export was traced on one photo, and where Meta's code turns a rotation matrix into a
     quaternion it kept only the branch that photo took: a body turned the other way fails in a
     Reshape to a scalar. Those reshapes are made to keep however many values they get (one or
@@ -95,7 +100,7 @@ def repair_decoder():
     import onnx
     from onnx import numpy_helper
     print("repairing the decoder export (about a minute, once)", file=sys.stderr, flush=True)
-    model = onnx.load(path("sam3d_decoder.onnx"))
+    model = onnx.load(path(name))
     producer = {out: n for n in model.graph.node for out in n.output}
     model.graph.initializer.append(numpy_helper.from_array(np.array([-1], np.int64), "kamae_flat"))
     fixed = 0
@@ -106,12 +111,12 @@ def repair_decoder():
         if shape is not None and shape.op_type == "Constant" and numpy_helper.to_array(shape.attribute[0].t).shape == (0,):
             n.input[1] = "kamae_flat"
             fixed += 1
-    if fixed != 24:
+    if fixed != places:
         raise SystemExit("the decoder is not the export this repair was written for (%d places)" % fixed)
     tmp = path("decoder.tmp.onnx")
     onnx.save(model, tmp)
-    _session(tmp, fold=True, save=path(DECODER) + ".part")
-    os.replace(path(DECODER) + ".part", path(DECODER))
+    _session(tmp, fold=True, save=path(to) + ".part")
+    os.replace(path(to) + ".part", path(to))
     os.remove(tmp)
 
 
@@ -153,6 +158,28 @@ class Detector:
         return d[np.argsort(-d[:, 4])]
 
 
+def look(backbone, image, centre, side, focal, first=None):
+    """What SAM 3D Body's decoders take in: a square of the picture, and where it is in it. first: a 2x3 matrix
+    the picture is moved by before; centre is in the picture so moved."""
+    import cv2
+    H, W = image.shape[:2]
+    a = CROP / side
+    M = np.array([[a, 0, CROP / 2 - a * centre[0]], [0, a, CROP / 2 - a * centre[1]]], np.float32)
+    whole = M if first is None else np.c_[M[:, :2] @ first[:, :2], M[:, :2] @ first[:, 2] + M[:, 2]].astype(np.float32)
+    crop = cv2.warpAffine(image, whole, (CROP, CROP), flags=cv2.INTER_AREA if a < 1 else cv2.INTER_LINEAR)
+    crop = crop[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255
+    px, py = W / 2, H / 2
+    u = ((np.arange(CROP) - M[0, 2]) / a - px) / focal
+    v = ((np.arange(CROP) - M[1, 2]) / a - py) / focal
+    f32 = lambda x: np.array(x, np.float32)
+    return {"features": backbone.run(["features"], {"image": crop})[0],
+            "ray_cond": np.stack(np.broadcast_arrays(u[None, :], v[:, None]))[None].astype(np.float32),
+            "cond_info": f32([[(centre[0] - px) / focal, (centre[1] - py) / focal, side / focal]]),
+            "bbox_center": f32([centre]), "bbox_scale": f32([side]),
+            "cam_int": f32([[[focal, 0, px], [0, focal, py], [0, 0, 1]]]),
+            "affine": M[None], "crop_size": f32([[CROP, CROP]])}
+
+
 class Body:
     """One person in a box -> their body: pose and shape parameters of MHR, where they are in
     front of the camera, and 70 keypoints in the image."""
@@ -175,25 +202,8 @@ class Body:
             box = np.r_[corners.min(0), corners.max(0)]
         # A square crop, 1.25 times the box, person-shaped (3:4) first: the reference's own framing.
         w, h = (box[2] - box[0]) * 1.25, (box[3] - box[1]) * 1.25
-        side = max(h, w / 0.75)
-        cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
-        a = CROP / side
-        M = np.array([[a, 0, CROP / 2 - a * cx], [0, a, CROP / 2 - a * cy]], np.float32)
-        turned = np.c_[M[:, :2] @ Q, M[:, :2] @ (c - Q @ c) + M[:, 2]].astype(np.float32)
-        crop = cv2.warpAffine(image, turned, (CROP, CROP), flags=cv2.INTER_AREA if a < 1 else cv2.INTER_LINEAR)
-        crop = crop[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255
-        px, py = W / 2, H / 2
-        u = ((np.arange(CROP) - M[0, 2]) / a - px) / focal
-        v = ((np.arange(CROP) - M[1, 2]) / a - py) / focal
-        rays = np.stack(np.broadcast_arrays(u[None, :], v[:, None]))[None].astype(np.float32)
-        f32 = lambda x: np.array(x, np.float32)
-        features = self.backbone.run(["features"], {"image": crop})[0]
-        out = self.decoder.run(self.outputs, {
-            "features": features, "ray_cond": rays,
-            "cond_info": f32([[(cx - px) / focal, (cy - py) / focal, side / focal]]),
-            "bbox_center": f32([[cx, cy]]), "bbox_scale": f32([side]),
-            "cam_int": f32([[[focal, 0, px], [0, focal, py], [0, 0, 1]]]),
-            "affine": M[None], "crop_size": f32([[CROP, CROP]])})
+        seen = look(self.backbone, image, ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2), max(h, w / 0.75), focal, np.c_[Q, c - Q @ c])
+        out = self.decoder.run(self.outputs, seen)
         out = {k: v[0] for k, v in zip(self.outputs, out)}
         if roll:
             Q3 = np.eye(3); Q3[:2, :2] = Q
@@ -201,6 +211,60 @@ class Body:
             out["kp3d"] = out["kp3d"] @ Q3
             out["kp2d"] = (out["kp2d"] - c) @ Q + c
         return out
+
+
+class Hands:
+    """Both hands of a body already read: its model_params with the wrists and fingers seen close up."""
+    OWN = ([47, 48, 49] + list(range(95, 122)), [37, 38, 39] + list(range(68, 95)))    # left, right, in model_params
+
+    def __init__(self):
+        if not os.path.exists(path(HAND_DECODER)):
+            fetch()
+        self.backbone = _session(path("sam3d_backbone.onnx"))
+        self.decoder = _session(path(HAND_DECODER))
+        self.fuse = _session(path("sam3d_hand_fuse.onnx"))
+        self.takes = [i.name for i in self.fuse.get_inputs()]
+        g = [(x, y, z) for x in np.linspace(-2.6, 2.6, 5) for y in (0, -1.2, 1.2) for z in (0, -1.2, 1.2)]
+        self.guesses = sorted(g, key=lambda v: np.abs(v).sum())
+
+    def __call__(self, image, params, shape, kp2d, length, focal, roll=0.0):
+        """params, shape, kp2d, roll: the body's (Body); length: of a hand here, in pixels. Returns the parameters,
+        whether each hand (left, right) is turned much as the body had it, and their keypoints [2, 21, 2] in the image."""
+        H, W = image.shape[:2]
+        c, t = np.array([W / 2, H / 2]), np.radians(roll)
+        Q = np.array([[np.cos(t), -np.sin(t)], [np.sin(t), np.cos(t)]])
+        f32 = lambda x, *s: np.array(x, np.float32).reshape(s)
+        put, points = {}, []
+        for s, own in (("l", slice(42, 63)), ("r", slice(21, 42))):
+            first = np.c_[Q, c - Q @ c]
+            if s == "l":                # the network knows right hands: a left one is one in the mirror
+                first = np.array([[-1, 0], [0, 1]]) @ first + [[0, 0, W - 1], [0, 0, 0]]
+            k = kp2d[own] @ first[:, :2].T + first[:, 2]
+            side = 2.0 * max(np.ptp(k, axis=0).max(), 0.8 * length)
+            seen = look(self.backbone, image, (k.min(0) + k.max(0)) / 2, side, focal, first)
+            hand, scale, shp, wrist, kp = self.decoder.run(["hand", "scale", "shape", "wrist_rot", "kp2d"], seen)
+            put.update({s + "_hand": hand, s + "_scale": scale, s + "_shape": shp, s + "_wrist": wrist})
+            points.append((kp[0, 21:42] - first[:, 2]) @ np.linalg.inv(first[:, :2]).T)
+        pose = np.zeros((1, 133), np.float32)
+        pose[0, :130] = params[6:136]
+        put.update(ori_body_pose=pose, body_pose=pose, global_rot=f32(params[3:6], 1, 3), scale=np.zeros((1, 28), np.float32),
+                   shape=f32(shape, 1, 45), hand=np.zeros((1, 108), np.float32), valid=np.ones((1, 2), np.float32))
+        out, agrees = np.array(params, np.float32), []
+        # The export leaves out a wrist turned otherwise than the body model had it, which is when a closer look is of use.
+        # Told that the body had it so from the start, it gives any wrist; whether to believe it is for hands.py to say.
+        for s, turn in ((0, slice(41, 44)), (1, slice(31, 34))):
+            for q, guess in enumerate([None] + self.guesses):
+                if guess is not None:
+                    put["ori_body_pose"] = pose.copy()
+                    put["ori_body_pose"][0, turn] = guess
+                fused, ok = self.fuse.run(["model_params", "angle_ok"], {k: put[k] for k in self.takes})
+                if q == 0:
+                    agrees.append(ok[0, s] > 0.5)
+                if ok[0, s] > 0.5:
+                    out[self.OWN[s]] = fused[0, self.OWN[s]]
+                    break
+            put["ori_body_pose"] = pose
+        return out, np.array(agrees), np.stack(points)
 
 
 class Outliner:

@@ -74,11 +74,55 @@ def draw(img, cap, i, eye, R, f, c, ratio=1.0):
     return out
 
 
+FINGERS = [("Thumb", ("Metacarpal", "Proximal", "Distal"))] + [(f, ("Proximal", "Intermediate", "Distal")) for f in ("Index", "Middle", "Ring", "Little")]
+HUES = [(60, 60, 255), (60, 200, 255), (80, 255, 80), (255, 200, 60), (255, 80, 220)]
+
+
+def hand_joints(cap, p, side, frames):
+    """Wrist, then each finger from the palm to its tip [frames, 16 + 5, 3], thumb first."""
+    r = cap.rig
+    G, P = cap.pose(p, frames)
+    s = cap.meta["figures"][p]["scale"]
+    out = [P[:, r.index[side + "Hand"]]]
+    for f, bones in FINGERS:
+        i = [r.index[side + f + b] for b in bones]
+        out += [P[:, k] for k in i]
+        out.append(P[:, i[-1]] + 0.024 * s * G[:, i[-1]][:, :, 1])       # a last bone points along its own y
+    return np.stack(out, 1)
+
+
+def hands_sheet(path, cap, shots, ks, size=300):
+    """Each hand close up, as filmed and with the figure's over it."""
+    w, h = cap.meta["clip"]["size"]
+    rows = []
+    for k in ks:
+        eye, R, f = cap.camera(k)
+        row = []
+        for p in range(cap.people):
+            for side in ("Left", "Right"):
+                q = (hand_joints(cap, p, side, [k])[0] - eye) @ R
+                uv = np.stack([q[:, 0] / -q[:, 2] * f + w / 2, -q[:, 1] / -q[:, 2] * f + h / 2], 1)
+                a = size / (0.34 * f / -q[0, 2])
+                mid = (uv.min(0) + uv.max(0)) / 2
+                M = np.array([[a, 0, size / 2 - a * mid[0]], [0, a, size / 2 - a * mid[1]]])
+                crop = cv2.warpAffine(shots[k], M, (size, size), flags=cv2.INTER_CUBIC)
+                over = crop.copy()
+                x = uv * a + M[:, 2]
+                for n in range(5):
+                    line = np.vstack([x[0], x[1 + 4 * n:5 + 4 * n]]).astype(int)
+                    cv2.polylines(over, [line.reshape(-1, 1, 2)], False, HUES[n], 3, cv2.LINE_AA)
+                cv2.putText(crop, "%.2f s %s %s" % (k / cap.fps, cap.meta["characters"][p], side.lower()), (6, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 255), 1, cv2.LINE_AA)
+                row += [crop, over]
+        rows.append(np.hstack(row))
+    cv2.imwrite(path, np.vstack(rows))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("clip"); ap.add_argument("capture"); ap.add_argument("out")
     ap.add_argument("--every", type=float, default=0.4)
     ap.add_argument("--mp4")
+    ap.add_argument("--hands", metavar="OUT.jpg", help="a sheet of every hand close up as well")
     a = ap.parse_args()
     cap = Capture(a.capture)
     m = cap.meta
@@ -147,6 +191,9 @@ def main():
         tiles.append(np.zeros_like(tiles[0]))
     cv2.imwrite(a.out, np.vstack([np.hstack(tiles[i:i + cols]) for i in range(0, len(tiles), cols)]))
     print(a.out)
+    if a.hands:
+        hands_sheet(a.hands, cap, shots, ks)
+        print(a.hands)
     if a.mp4:
         p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", "%dx%d" % (2 * W, T), "-r", str(cap.fps),
                               "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", a.mp4], stdin=subprocess.PIPE)

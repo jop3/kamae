@@ -89,6 +89,7 @@ function buildUI() {
     btn('Other side', 'Side view from the other side', () => frameView('other')),
     btn('End-on', 'Along the line between them', () => frameView('end')),
     btn('Above', 'From above', () => frameView('top')),
+    btn('Hands', 'Close up on the hands nearest each other, from where you look now (H)', () => frameView('hands')),
   ]);
   const film = btn("Clip's camera", 'From where the clip was filmed (C)', () => setFilm(!state.film));
   const beside = btn('Clip', 'The clip in the corner, over the figures from its own camera, or away (V)', () => nextClip());
@@ -114,6 +115,7 @@ function buildUI() {
       state.speed = SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, i))];
       speed.value = String(state.speed);
     } else if (e.key === 'f' || e.key === 'F') follow.click();
+    else if (e.key === 'h' || e.key === 'H') frameView('hands');
     else if (e.key === 'm' || e.key === 'M') mirror.click();
     else if ((e.key === 'c' || e.key === 'C') && current?.meta.camera) film.click();
     else if ((e.key === 'v' || e.key === 'V') && current?.clip) beside.click();
@@ -185,6 +187,7 @@ async function open(media) {
       boneObjs: meta.bones.map(n => fig.bones.get(n) || null),
       movingObjs: meta.moving.map(n => fig.bones.get(n) || null) });
   }
+  state.hands = null;
   current = { media, slug, meta, data, figures, stride: perChar * meta.characters.length, nb, nm,
     phases: meta.phases.map(p => p.t), clip: media.dataset.clip || '' };
   ui.forClip.style.display = meta.camera ? '' : 'none';
@@ -286,6 +289,7 @@ function filmCamera() {
 function setFilm(on, stay = false) {
   if (!current || (on && !current.meta.camera)) return;
   state.film = on;
+  if (on) state.hands = null;
   ui.film.classList.toggle('on', on);
   if (on) {
     if (state.mirror) { state.mirror = false; ui.world.scale.x = 1; ui.bar.querySelector('[title^="The other side"]').classList.remove('on'); }
@@ -338,9 +342,27 @@ function syncClip() {
   }
 }
 
+// The two people's hands that are nearest each other now (one person's own two, when alone): these are followed.
+function nearestHands() {
+  const all = current.figures.map(fig => ['LeftHand', 'RightHand'].map(n => fig.bones.get(n)).filter(Boolean));
+  const [a, b] = all.length > 1 ? all : [all[0].slice(0, 1), all[0].slice(1)];
+  const at = bone => bone.getWorldPosition(new THREE.Vector3());
+  let best = null, near = Infinity;
+  for (const x of a) for (const y of b) {
+    const d = at(x).distanceTo(at(y));
+    if (d < near) { near = d; best = [x, y]; }
+  }
+  return best;
+}
+
 function centroid(out) {
   out.set(0, 0, 0);
   if (!current) return out;
+  if (state.hands) {
+    const v = new THREE.Vector3();
+    for (const bone of state.hands) out.addScaledVector(bone.getWorldPosition(v), 0.5);
+    return out;
+  }
   for (const fig of current.figures) out.add(fig.scene.position);
   out.multiplyScalar(1 / current.figures.length);
   out.x *= state.mirror ? -1 : 1;
@@ -353,6 +375,15 @@ function frameView(kind) {
   if (!current) return;
   if (state.film) { state.film = false; ui.film.classList.remove('on'); if (ui.clip.dataset.mode === 'over') nextClip('corner'); }
   if (ui.camera.fov !== 35) { ui.camera.fov = 35; ui.camera.updateProjectionMatrix(); }
+  state.hands = kind === 'hands' ? nearestHands() : null;
+  if (state.hands) {
+    const look = ui.camera.position.clone().sub(ui.controls.target).normalize();
+    centroid(ui.controls.target);
+    ui.camera.position.copy(ui.controls.target).addScaledVector(look, 1.1);
+    ui.controls.update();
+    followFrom.copy(ui.controls.target);
+    return;
+  }
   const { meta, data, stride } = current;
   const sx = state.mirror ? -1 : 1;
   const pts = [];

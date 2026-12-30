@@ -3,7 +3,7 @@
 (docs/video-capture.md).
 
   python3 tools/capture.py captures/recipes/iriminage.json [more recipes | --all]
-          [--track]     stop at the boxes: look at captures/build/<slug>.track.jpg first (seconds)
+          [--track]     stop at the boxes: look at captures/build/<slug>.track.jpg first
           [--solve]     only the last step again, from what is captured already (seconds)
           [--mp4]       the overlay as a film too, not only a sheet
 
@@ -15,7 +15,8 @@ The recipe:
    "at": ["2.56 uke 198,190,356,328"], where the tracking is wrong
    "phases": [[0, "Hanmi"], [1.2, "Kuzushi"]], seconds from the start of the capture
    "uke_hakama": true, "swap": false, "smooth": 5, "focal": null,
-   "tilt": 4}                          degrees the camera looks down, if the solve has it wrong
+   "tilt": 4,                          degrees the camera looks down, if the solve has it wrong
+   "hands": false}                     do not look at the hands close up (three times as quick)
 
 Writes captures/<slug>.json (the movement) and captures/build/<slug>.overlay.jpg (it, over the clip).
 """
@@ -30,7 +31,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CAPTURES = os.path.join(ROOT, "captures")
 MOCAP = os.path.join(ROOT, "tools", "mocap")
 KEYS = {"name", "source", "clip", "start", "end", "fps", "people", "solo", "at", "phases", "uke_hakama", "swap",
-        "smooth", "focal", "tilt", "note", "attack", "technique"}
+        "smooth", "focal", "tilt", "note", "attack", "technique", "hands"}
 
 
 def commands(recipe, slug, clip, a):
@@ -58,12 +59,15 @@ def commands(recipe, slug, clip, a):
         solve += ["--uke-hakama"]
     for t, name in r.get("phases", []):
         solve += ["--phase", "%g %s" % (t, name)]
+    near = [] if r.get("hands") is False else [[os.path.join(MOCAP, "hands.py"), clip, npz]]
     over = [os.path.join(MOCAP, "overlay.py"), clip, out, os.path.join(CAPTURES, "build", slug + ".overlay.jpg")]
+    if near:
+        over += ["--hands", os.path.join(CAPTURES, "build", slug + ".hands.jpg")]
     if a.mp4:
         over += ["--mp4", os.path.join(CAPTURES, "build", slug + ".overlay.mp4")]
     if a.track:
         return [cap + ["--track-only"]]
-    return ([] if a.solve else [cap]) + [solve, over]
+    return ([] if a.solve else [cap] + near) + [solve, over]
 
 
 def main():

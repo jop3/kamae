@@ -1817,5 +1817,18 @@ How far apart the two are in depth at the start has not been checked against any
 `tools/recognize.py` names a capture's attack and technique (`docs/recognition.md`). The machinery works and the examples
 are missing: it does not know the iriminage film.
 
+**Hands** (same day). Whole hands lay up to a hand's length from where they were filmed, because the body was laid over its picture as a whole;
+`solve.reach` now brings each wrist to where it was seen. `hands.py` reads every hand again close up. Fingertips of the finished
+figure against MediaPipe's, in % of a hand's length, mean (median), over the hands MediaPipe finds itself:
+
+| | before | wrist where it was seen | and the hand network |
+|---|---|---|---|
+| `grabs.json` (a wrist held and led, 69 hands) | 41 (30) | 38 (28) | 30 (23) |
+| `suwariwaza.json` (75 hands) | 44 (33) | 28 (23) | 26 (23) |
+
+So the hand network helps where hands are large, and barely in `suwariwaza`. In a tight grip both people's hand is often read as the same one and
+turned down: in `grabs`, Tori's holding hand was believed in 5 frames of 23. MediaPipe is another guess, not truth.
+Worth doing next for hands: close the fingers round what the solve already knows is held (`links`), as the grips in the tool do.
+
 Next, in order of worth: named films, five to ten a technique, by different people; finding cuts in a long clip and making a
 recipe for each; the mat's tilt from the picture (`people.Mat` has a horizon already); two cameras; weapons.

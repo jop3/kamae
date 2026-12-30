@@ -43,9 +43,12 @@ def rotmean(q, w=None):
     return Rot.from_quat(q).mean(w)
 
 
+HAND = ("Hand", "Thumb", "Index", "Middle", "Ring", "Little")
+
+
 def smooth_quats(q, cutoff, fps, weight=None):
     """[T, ..., 4] smoothed along T: a smoother with no lag that lets motion under `cutoff` Hz
-    through, and turns down frames that stand out from it."""
+    through, and turns down frames that stand out from it. weight: [T] or, for each joint, [T, J]."""
     T = len(q)
     if T < 4:
         return q
@@ -56,11 +59,12 @@ def smooth_quats(q, cutoff, fps, weight=None):
     lam = penalty(cutoff, fps)
     D = sp.diags([1.0, -2.0, 1.0], [0, 1, 2], shape=(T - 2, T))
     P = lam * (D.T @ D)
-    base = np.ones(T) if weight is None else np.maximum(weight, 1e-4)
+    weight = np.ones(T) if weight is None else np.maximum(weight, 1e-4)
     # To judge which frames stand out, compare with a much smoother course than the one kept.
     P_slow = penalty(cutoff / 2.5, fps) * (D.T @ D)
     out = np.empty_like(q)
     for j in range(q.shape[1]):
+        base = weight if weight.ndim == 1 else weight[:, j]
         w = base.copy()
         for _ in range(4):
             s = spsolve((sp.diags(w) + P_slow).tocsc(), w[:, None] * q[:, j])
@@ -83,7 +87,7 @@ def believe(d):
     """One reading for every person and frame (readings.choose), and how much it counts [n, m]: nothing
     where the person is hidden or nothing read there fits the frames around it."""
     n, m = d["have"].shape[:2]
-    w = np.zeros((n, m))
+    w, sure = np.zeros((n, m)), np.zeros((n, m, 2), bool)
     out = {k: np.zeros((n, m) + d[k].shape[3:]) for k in ("shape", "params", "cam_t", "kp3d", "kp2d", "roll")}
     for p in range(m):
         pick = readings.choose(d["have"][:, p], d["fit"][:, p], d["kp3d"][:, p], d["cam_t"][:, p], d["R"], float(d["fps"]))
@@ -96,7 +100,15 @@ def believe(d):
                 out[k][t, p] = d[k][near, p, pick[near]]
             if pick[t] >= 0:
                 w[t, p] = np.clip((d["fit"][t, p, pick[t]] - 0.25) / 0.5, 0.1, 1.0)
+        if "hands_params" in d:          # hands.py read this same body's hands: theirs, where they are on their arms
+            for t in known:
+                if d["hands_read"][t, p] and np.abs(d["hands_of"][t, p] - out["params"][t, p]).max() < 1e-5:
+                    for s in (0, 1):
+                        if d["hands_ok"][t, p, s]:
+                            out["params"][t, p, models.Hands.OWN[s]] = d["hands_params"][t, p, models.Hands.OWN[s]]
+                    sure[t, p] = d["hands_ok"][t, p]
     d.update(out)
+    d["hands_sure"] = sure
     return w
 
 
@@ -267,6 +279,8 @@ def main():
     ap.add_argument("capture"); ap.add_argument("out")
     ap.add_argument("--name"); ap.add_argument("--source", default="")
     ap.add_argument("--swap", action="store_true", help="the first person is Uke")
+    ap.add_argument("--no-hands", action="store_true", help="hands as the body model has them, not as hands.py read them")
+    ap.add_argument("--no-reach", action="store_true", help="leave the arms as they fall when the body is laid over its picture")
     ap.add_argument("--uke-hakama", action="store_true", help="Uke wears a hakama too")
     ap.add_argument("--tilt", type=float, help="degrees the camera looks down in the first frame, when you know better")
     ap.add_argument("--fps", type=float, default=30.0)
@@ -281,7 +295,13 @@ def main():
     order = [1, 0] if a.swap and m == 2 else list(range(m))
     if "have" not in d:
         raise SystemExit("%s is of an older kind; capture it again" % a.capture)
-    for k in ("shape", "params", "cam_t", "kp3d", "kp2d", "box", "detected", "have", "roll", "fit"):
+    near = os.path.splitext(a.capture)[0] + ".hands.npz"
+    if os.path.exists(near) and not a.no_hands:
+        o = np.load(near)
+        if o["of"].shape[:2] == d["have"].shape[:2] and np.allclose(o["times"], d["times"]):
+            d.update({"hands_" + k: o[k] for k in ("params", "ok", "read", "of")})
+    for k in ("shape", "params", "cam_t", "kp3d", "kp2d", "box", "detected", "have", "roll", "fit") + (
+            ("hands_params", "hands_ok", "hands_read", "hands_of") if "hands_of" in d else ()):
         d[k] = d[k][:, order]
     W, H = d["size"]
     c = np.array([W / 2, H / 2])
@@ -387,7 +407,11 @@ def main():
         for b, pa in enumerate(r.parent):
             M = G[:, b] if pa < 0 else np.transpose(G[:, pa], (0, 2, 1)) @ G[:, b]
             local[:, b] = Rot.from_matrix(M).as_quat()
-        q["local"] = smooth_quats(local, a.smooth, fps, w[:, p])
+        each = np.repeat(w[:, p, None], B, 1)
+        for b, name in enumerate(r.names):        # a hand really seen counts for more than one only likely
+            if any(k in name for k in HAND):
+                each[:, b] *= np.where(d["hands_sure"][:, p, int(name.startswith("Right"))], 1.0, 0.1)
+        q["local"] = smooth_quats(local, a.smooth, fps, each)
         q["offsets"], q["scale"] = offsets, s
         q["G"], q["P"] = r.fk(q["local"], offsets, np.zeros((n, 3)))
         skin = r.skinned(q["G"], q["P"], s)
@@ -415,7 +439,75 @@ def main():
     if links:
         X, planted = place(rel, obs, cam_R, d["focal"], c, low, sole, start, w, h, fps, links)
 
+    if not a.no_reach:
+        for p, q in enumerate(people):
+            for side in ("Left", "Right"):
+                reach(r, q, X[p], side, allobs[p], cam_R, d["focal"], c, h, w[:, p], fps, a.smooth)
+            q["G"], q["P"] = r.fk(q["local"], q["offsets"], np.zeros((n, 3)))
+            q["low"] = r.skinned(q["G"], q["P"], q["scale"])[..., 1].min(1)
     write(a, d, r, people, ids, X, cam_R, h, fps, W, H, c, seen_b, obs, w)
+
+
+def smooth_points(x, cutoff, fps, weight):
+    """[T,3] smoothed as smooth_quats does turnings."""
+    if len(x) < 4:
+        return x
+    D = sp.diags([1.0, -2.0, 1.0], [0, 1, 2], shape=(len(x) - 2, len(x)))
+    out, k = x, np.ones(len(x))
+    for _ in range(4):
+        v = np.maximum(weight * k, 1e-4)
+        out = spsolve((sp.diags(v) + penalty(cutoff, fps) * (D.T @ D)).tocsc(), v[:, None] * x)
+        err = np.linalg.norm(out - x, axis=1)
+        k = 1 / (1 + (err / max(0.04, 2 * np.median(err))) ** 2)
+    return out
+
+
+def reach(r, q, X, side, obs, cam_R, focal, c, h, w, fps, cutoff):
+    """The arm moved so that the wrist is where the picture has it. A whole body laid over its picture is right on the
+    whole, and that leaves the hands, at the end of the chain, up to a hand's length off. The shoulder stays, the elbow bends in the
+    plane it did, the hand keeps the way it was turned, and how far away it is changes as little as it can."""
+    ua, fa, ha = (r.index[side + x] for x in ("UpperArm", "LowerArm", "Hand"))
+    C = np.array([0, h, 0])
+    P = q["P"] + X[:, None]
+    S, E, W = P[:, ua], P[:, fa], P[:, ha]
+
+    def over(p, j):
+        """The point nearest p that lies over joint j in the picture."""
+        ray = np.einsum("tji,tj->ti", cam_R, np.c_[(obs[:, j] - c) / focal[:, None], np.ones(len(p))])
+        ray /= np.linalg.norm(ray, axis=1, keepdims=True)
+        return C + ray * ((p - C) * ray).sum(1, keepdims=True), ray
+    T, ray = over(W, ha)
+    l1, l2 = np.linalg.norm(q["offsets"][fa]), np.linalg.norm(q["offsets"][ha])
+    # Out of reach there: along the line of sight towards the shoulder, no farther than needed.
+    long = 0.998 * (l1 + l2)
+    foot = C + ray * ((S - C) * ray).sum(1, keepdims=True)
+    gap = np.linalg.norm(S - foot, axis=1)
+    half = np.sqrt(np.maximum(long ** 2 - gap ** 2, 0))
+    along = ((T - foot) * ray).sum(1)
+    T = foot + ray * np.clip(along, -half, half)[:, None]
+    W = W + smooth_points(T - W, cutoff, fps, w)
+    bend = E + smooth_points(over(E, fa)[0] - E, cutoff, fps, w)
+    # Two bones to a point, the elbow on the side it was seen.
+    d = W - S
+    n = np.linalg.norm(d, axis=1)
+    n2 = np.clip(n, abs(l1 - l2) + 0.02, long)
+    d = d / np.maximum(n, 1e-6)[:, None]
+    out = bend - S
+    out -= (out * d).sum(1, keepdims=True) * d
+    old = E - S
+    old -= (old * d).sum(1, keepdims=True) * d
+    out = np.where(np.linalg.norm(out, axis=1, keepdims=True) > 0.03, out, old + 1e-6)
+    out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-9)
+    x = (l1 ** 2 - l2 ** 2 + n2 ** 2) / (2 * n2)
+    elbow = S + d * x[:, None] + out * np.sqrt(np.maximum(l1 ** 2 - x ** 2, 0))[:, None]
+    wrist = S + d * n2[:, None]
+    G = q["G"]
+    G1 = swing(E - S, elbow - S) @ G[:, ua]
+    G2 = swing(P[:, ha] - E, wrist - elbow) @ G[:, fa]
+    turned = lambda parent, child: Rot.from_matrix(np.transpose(parent, (0, 2, 1)) @ child).as_quat()
+    q["local"][:, ua] = turned(G[:, r.parent[ua]], G1)
+    q["local"][:, fa] = turned(G1, G2)
+    q["local"][:, ha] = turned(G2, G[:, ha])
 
 
 def swing(have, want):
@@ -503,7 +595,8 @@ def write(a, d, r, people, ids, X, cam_R, h, fps, W, H, c, seen_b, obs, w):
                           "overlay_error_pct_of_height": round(float(100 * np.median(off[w[:, p] > 0])), 2),
                           "overlay_error_worst_frame_pct": round(float(100 * np.median(off, 1).max()), 2),
                           "under_mat_before_lift_cm": round(float(100 * max(0, -low.min())), 1),
-                          "frames_guessed": int((w[:, p] == 0).sum())}
+                          "frames_guessed": int((w[:, p] == 0).sum()),
+                          "hands_seen": [int(x) for x in d["hands_sure"][:, p].sum(0)]}
         ground = root * [1, 0, 1]
         hips = (root - ground) / q["scale"]
         per.append(np.concatenate([ground, np.tile([0, 0, 0, 1.0], (N, 1)), L.reshape(N, -1), hips], 1))

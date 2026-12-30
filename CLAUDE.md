@@ -48,7 +48,7 @@ own frame; turns are positive toward the figure's **left** (counter-clockwise fr
 `docs/video-capture.md`: the clip's movement itself, frame by frame. Write `captures/recipes/<slug>.json`,
 run `python3 tools/capture.py <recipe> --track` in the background (about 7 s a frame), **look at the outlines**
 (`captures/build/<slug>.track.jpg`: usually right; a wrong stretch needs one box by hand, `at`, read off the sheet's own scale),
-then run it without `--track` in the background (6–12 s per person and frame on CPU) and look at `<slug>.overlay.jpg`.
+then run it without `--track` in the background (6–12 s per person and frame on CPU, and 10 more for the hands) and look at `<slug>.overlay.jpg` and `<slug>.hands.jpg`.
 `python3 tools/recognize.py captures/<slug>.json` says which attack and technique it looks like; a recipe that names
 its `attack` and `technique` teaches it (`docs/recognition.md`).
 `GODOT=… python3 tools/gallery.py` shows it in 3D beside the clip.

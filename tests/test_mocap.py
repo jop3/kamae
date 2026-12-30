@@ -10,6 +10,7 @@ from scipy.spatial.transform import Rotation as Rot
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "mocap"))
 sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
 import capture
+import hands
 import people
 import readings
 import recognize
@@ -107,6 +108,44 @@ def test_recognize():
           "a known movement is known from another side, mirrored, taller and slower (%.2f; the next %.2f)" % (like[0][1], like[1][1]))
     rng = np.random.default_rng(6)
     check(recognize.verdict(recognize.recognize(P[rng.permutation(len(P))] + rng.normal(0, 0.3, P.shape), lib)[1]) is None, "and what is no technique is not named")
+
+
+def test_reach():
+    """An arm that fell beside its picture is brought over it, bones as long as they were, the hand turned as it was."""
+    r = rigmod.Rig()
+    T, B = 20, len(r.names)
+    local = np.zeros((T, B, 4))
+    for b, pa in enumerate(r.parent):
+        g = Rot.from_quat(r.rest_rot[b])
+        local[:, b] = (g if pa < 0 else Rot.from_quat(r.rest_rot[pa]).inv() * g).as_quat()
+    q = {"local": local, "offsets": r.offset, "scale": 1.0}
+    q["G"], q["P"] = r.fk(local, r.offset, np.zeros((T, 3)))
+    X = np.tile([0.2, r.rest_pos[0][1], -4.0], (T, 1))
+    cam, f, c, h = np.tile(np.diag([1.0, -1, -1]), (T, 1, 1)), np.full(T, 1000.0), np.array([320.0, 240]), 1.2
+    see = lambda P: (lambda Q: Q[..., :2] / Q[..., 2:] * 1000 + c)((P + X[:, None] - [0, h, 0]) @ cam[0].T)
+    obs = see(q["P"])
+    ha, fa = r.index["LeftHand"], r.index["LeftLowerArm"]
+    obs[:, ha] += [-30, -40]; obs[:, fa] += [-10, -20]          # 12 and 16 cm from where it fell
+    before, G0 = q["P"].copy(), q["G"].copy()
+    solve.reach(r, q, X, "Left", obs, cam, f, c, h, np.ones(T), 30.0, 5.0)
+    G, P = r.fk(q["local"], r.offset, np.zeros((T, 3)))
+    off = np.linalg.norm(see(P)[:, ha] - obs[:, ha], axis=1).max()
+    check(off < 3, "the wrist is where it was seen (%.1f px off, from 50)" % off)
+    bones = lambda P: np.linalg.norm(P[:, fa] - P[:, r.index["LeftUpperArm"]], axis=1) + np.linalg.norm(P[:, ha] - P[:, fa], axis=1)
+    check(np.abs(bones(P) - bones(before)).max() < 1e-6 and np.abs(G[:, ha] - G0[:, ha]).max() < 1e-6 and np.abs(P[:, r.index["RightHand"]] - before[:, r.index["RightHand"]]).max() < 1e-9,
+          "and nothing else about it is changed")
+
+
+def test_hands():
+    rng = np.random.default_rng(7)
+    body = np.zeros((2, 2, 21, 2)); body[0, 0] = [100, 100]; body[0, 1] = [300, 100]; body[1, 0] = [330, 110]; body[1, 1] = [600, 100]
+    body = body + rng.uniform(-20, 20, body.shape)
+    kp, params, length, agrees = body + 3, np.zeros((2, 204)), np.array([60.0, 60.0]), np.ones((2, 2), bool)
+    check(hands.judge(params, kp, body, length, agrees).all(), "hands at the end of their arms are believed, near each other too")
+    kp[0, 1] = kp[1, 0] + 1; agrees[0, 1] = False               # Tori's right was read off Uke's left
+    params[1, 38] = 1.4                                         # and Uke's right is bent sideways as no wrist is
+    ok = hands.judge(params, kp, body, length, agrees)
+    check(ok[0, 0] and ok[1, 0] and not ok[0, 1] and not ok[1, 1], "the other's hand is not, nor a wrist no one has")
 
 
 def test_smooth():

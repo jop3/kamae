@@ -13,12 +13,12 @@ This is the way to put a filmed technique into Kamae. Writing a technique script
 pip install -r tools/mocap/requirements.txt
 ```
 
-The first capture downloads 3.9 GB of models to `~/.cache/kamae` (`KAMAE_MODELS` to put them elsewhere).
+The first capture downloads 4.2 GB of models to `~/.cache/kamae` (`KAMAE_MODELS` to put them elsewhere).
 They are not part of this repository:
 
 | Model | What for | Licence |
 |---|---|---|
-| SAM 3D Body (Meta), ONNX export | the body in each frame, hidden parts guessed | SAM License: commercial use allowed, no military use, licence travels with the weights |
+| SAM 3D Body (Meta), ONNX export | the body in each frame, hidden parts guessed; each hand close up | SAM License: commercial use allowed, no military use, licence travels with the weights |
 | MHR (Meta) | the skeleton it speaks in | Apache 2.0 |
 | SAM 2.1 tiny (Meta), ONNX export with its memory | following each person's outline | Apache 2.0 |
 | YOLOX-m HumanArt (OpenMMLab) | finding people | Apache 2.0 |
@@ -38,11 +38,11 @@ They are not part of this repository:
    twice more for the frames that need a second look (a 5 s clip at 12.5 fps: half an hour with step 2); with a GPU build of
    ONNX Runtime a small part of that. It can be stopped and goes on where it was.
 4. Look at `captures/build/<slug>.overlay.jpg`: the figures drawn over the clip from the clip's own
-   camera, and from the side. Changing `phases`, `smooth` or who wears what needs only `--solve` (seconds).
+   camera, and from the side; and at `<slug>.hands.jpg`: every hand close up, with the figure's fingers over it. Changing `phases`, `smooth` or who wears what needs only `--solve` (seconds).
 
 ## Watching and working with it
 
-- `GODOT=… python3 tools/gallery.py` puts every capture first on the gallery page. In 3D: **Clip's camera**
+- `GODOT=… python3 tools/gallery.py` puts every capture first on the gallery page. In 3D: **Hands** goes close up on the two hands nearest each other and follows them; **Clip's camera**
   looks from where the clip was filmed; **Clip** puts the clip in the corner, then over the figures;
   turn, zoom, ¼ speed, frame by frame, **Mirror**, hide either figure.
 - In the tool, the panel's **From video**: load, scrub, the clip's camera, and **Make poses and a
@@ -65,6 +65,9 @@ Movements are smooth, and people do not jump from one place to another: that is 
   person's outline, or is not one they could have moved into, they are read again alone in the empty room, and
   turned upright. Of all readings the chain is taken that lies on the person and moves as a body
   does; where none does, they count as hidden.
+- **Their hands** (`hands.py`). In a picture of a whole person a hand is a few pixels, and the fingers read there are likely
+  ones, not those in the film. So each hand is cut out of the clip and read again, close up, by the body model's own hand network. A hand that does not end its own arm, bends as no wrist does, or is the other's
+  (in a grip) is turned down, and the movement goes on through it. The arm is then moved so that the wrist lies where it was seen. `"hands": false` in the recipe leaves this out, and takes a third of the time.
 - **The movement** (`solve.py`). One movement is made of it: one build per person; rotations smoothed, going on through what is hidden; up and the
 mat from the feet; Kamae's skeleton given that person's proportions; and each path over the mat solved
 at once so that the figures lie over their pictures, touch the mat, do not slide on planted feet, and
@@ -79,8 +82,11 @@ movements that are known; `tests/test_capture.gd` holds the tool to the file, bo
 - **Techniques on the knees are placed less surely.** Standing people say which way is up; kneeling ones hardly do,
   so the camera's tilt is then a guess. If the figures float, sink or drift apart in depth, give `tilt`.
 - **What nobody can see is a guess**, a likely one: the solve says when a person was hidden, and for how many frames.
-- **Grips are near, not exact**: fingers come from a body model at this size of picture. For a handout,
-  make poses and attach the grip.
+- **Hands are near, fingers are not exact.** A hand that is free and large in the picture is turned the right way, open or closed as it was.
+  Against another hand reader (MediaPipe, itself no truth) the fingertips of the finished figure are typically off by a quarter of a hand's
+  length, 4–5 cm, in two full-HD clips. In a grip, where one hand covers the other, which finger goes where is a guess, and the
+  hold can be on the wrong side of the wrist. Under about 60 pixels a hand is not worth reading. To see a grip: film in 4K or stand closer, from the side the
+  fingers close on, with a fast shutter. Both whole bodies must still be in the picture: a film of hands alone is not handled.
 - **Weapons are not captured.**
 - **The camera may turn and zoom, not walk.** A walking camera shows as people gliding.
 - **Two cameras are not combined**, though two captures of the same technique can be compared.
