@@ -153,7 +153,10 @@ def library(without=()):
         d, slug = json.load(open(r)), os.path.splitext(os.path.basename(r))[0]
         c = os.path.join(ROOT, "captures", slug + ".json")
         if (d.get("technique") or d.get("attack")) and os.path.exists(c):
-            out.append(("film " + slug, d.get("attack", ""), d.get("technique", ""), load(c)[0]))
+            P = load(c)[0]
+            # A film of an attack alone is kept for the learning of attacks; its last moment is not the attack.
+            if d.get("technique"):
+                out.append(("film " + slug, d.get("attack", ""), d["technique"], P))
     return [x for x in out if x[0] not in without]
 
 

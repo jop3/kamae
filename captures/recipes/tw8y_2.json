@@ -1,0 +1,11 @@
+{
+ "name": "yokomenuchi, first teacher, 2",
+ "source": "a private film, not for publication",
+ "clip": "tw8y.mp4",
+ "start": 40.0, "end": 41.0, "fps": 10,
+ "people": [[229, 163], [525, 199]],
+ "uke_hakama": true,
+ "attack": "yokomenuchi",
+ "hands": false,
+ "note": "only the attack; its name is the title of the series"
+}

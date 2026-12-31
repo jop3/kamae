@@ -12,16 +12,29 @@ place, the direction, left or right side, height and pace fall out (`tests/test_
 one of `data/attacks.json`; the technique is the rest, run beside each known one at the pace that suits best. The number is a
 distance: 0 is the same movement, and past 0.25 the answer is "not known".
 
-## How good it is (2026-12-30): not yet
+## How good it is (2026-12-31): kinds, not yet names
+
+The first fair test: one series, seven techniques against katatedori, by two pairs (`captures/recipes/tw1a_*`, `tw1b_*`), each round named by
+everything but its own film.
+
+- Pin or throw: right for all 14, going by the nearest round of the other pair.
+- The name: the right one is nearest for 7 of 14, two of them near ties. Ikkyo, yonkyo and kirikaeshi are right for both pairs,
+  kokyunage and zenponage for neither. Ikkyo, nikyo and yonkyo lie close together: they differ in the grip, and these were captured without the hands.
+- Every distance between films is 0.4 to 0.8, so all 14 are "not known". The limit of 0.25 fits our own scripts, not films.
+- The attack is found in 2 of 14. The catalogue has one still pose for each, and Uke reaching for a wrist passes through something
+  like a punch. Judging grips only at the moment of contact found 6 of 14 but called the scripts' strikes grips; judging strikes before the contact and grips at
+  it saved the strikes and found 2. Neither is used. Films of the other attacks, by two teachers (`tw4y_1` ...), are there to learn it from.
+
+Before that, on our own scripts:
 
 - Of the 12 scripts with another of their kind in the library, 7 are named right, 0 wrong and 5 are "not known"; the right name is among the
   first three for 11, but there are only nine names. Those named right are mostly near copies of each other, scripts built from the same phases, some
   of them on the other side. The limit of 0.25 was set on these same twelve.
 - The attacks are all named right, which proves little: the scripts start from the very catalogue they are compared with.
-- The one film whose technique we know, `iriminage`, is **not known**. By distance, iriminage is not among its first three.
+- The film `iriminage` is **not known**. By distance, iriminage is not among its first three.
 
-What is missing is not a cleverer comparison but examples: every teacher does iriminage otherwise, and we
-have it from one script. Tuning the comparison on so few would only fit it to them.
+What is missing is not a cleverer comparison but examples: every teacher does a technique otherwise, and we
+have most from one script or two films. Tuning the comparison on so few would only fit it to them.
 
 ## Teaching it
 
@@ -30,6 +43,8 @@ A recipe that says what its film shows teaches it, as soon as it is captured:
 ```json
 "attack": "shomenuchi", "technique": "iriminage"
 ```
+
+A film of an attack alone names only `"attack"`; it is captured and kept, but not compared with yet.
 
 Attack names are the keys of `data/attacks.json`, technique names those of `TECHNIQUES` in `tools/recognize.py`. A film is never
 compared with itself, and `--test` never compares two rounds of one film (recipes with the same `clip`). Look at its `.overlay.jpg` first: a bad capture teaches the wrong thing. Films whose title or

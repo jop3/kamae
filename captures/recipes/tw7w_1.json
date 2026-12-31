@@ -1,0 +1,11 @@
+{
+ "name": "shomenuchi, second teacher, 1",
+ "source": "a private film, not for publication",
+ "clip": "tw7w.mp4",
+ "start": 10.6, "end": 11.6, "fps": 10,
+ "people": [[461, 229], [229, 224]],
+ "uke_hakama": true,
+ "attack": "shomenuchi",
+ "hands": false,
+ "note": "only the attack; its name is the title of the series"
+}

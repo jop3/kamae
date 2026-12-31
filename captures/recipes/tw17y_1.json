@@ -1,0 +1,11 @@
+{
+ "name": "katadori_menuchi, first teacher, 1",
+ "source": "a private film, not for publication",
+ "clip": "tw17y.mp4",
+ "start": 14.6, "end": 15.7, "fps": 10,
+ "people": [[471, 148], [277, 217]],
+ "uke_hakama": true,
+ "attack": "katadori_menuchi",
+ "hands": false,
+ "note": "only the attack; its name is the title of the series"
+}

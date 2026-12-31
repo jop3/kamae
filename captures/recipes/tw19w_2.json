@@ -1,0 +1,11 @@
+{
+ "name": "chudan_tsuki, second teacher, 2",
+ "source": "a private film, not for publication",
+ "clip": "tw19w.mp4",
+ "start": 19.2, "end": 20.2, "fps": 10,
+ "people": [[549, 226], [171, 261]],
+ "uke_hakama": true,
+ "attack": "chudan_tsuki",
+ "hands": false,
+ "note": "only the attack; its name is the title of the series"
+}
