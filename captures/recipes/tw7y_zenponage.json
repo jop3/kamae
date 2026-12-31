@@ -1,0 +1,11 @@
+{
+ "name": "Tsuzukiwaza 7: shomenuchi zenponage, first teacher",
+ "source": "a private film, not for publication",
+ "clip": "tw7y.mp4",
+ "start": 46.2, "end": 47.7, "fps": 10,
+ "people": [[220, 185], [315, 180]],
+ "uke_hakama": true,
+ "attack": "shomenuchi", "technique": "zenponage",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye; one side of two"
+}

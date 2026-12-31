@@ -18,8 +18,10 @@ The first fair test: one series, seven techniques against katatedori, by two pai
 everything but its own film.
 
 - Pin or throw: right for all 14, going by the nearest round of the other pair.
-- The name: the right one is nearest for 7 of 14, two of them near ties. Ikkyo, yonkyo and kirikaeshi are right for both pairs,
-  kokyunage and zenponage for neither. Ikkyo, nikyo and yonkyo lie close together: they differ in the grip, and these were captured without the hands.
+- The name: the right one is nearest for 8 of the 11 rounds that have a counterpart in the other film. Ikkyo, yonkyo and kokyunage are
+  right for both pairs, kaitennage for one; nikyo for neither, being taken for ikkyo and yonkyo: they differ in the grip, and these were captured without the hands.
+- Four of the names were first given wrongly, and kokyunage then failed: **the first three techniques of this series are done in turn, then again on the
+  other side**, while the rest have their two sides after each other. Never name by order without comparing the same round in two films.
 - Every distance between films is 0.4 to 0.8, so all 14 are "not known". The limit of 0.25 fits our own scripts, not films.
 - The attack is found in 2 of 14. The catalogue has one still pose for each, and Uke reaching for a wrist passes through something
   like a punch. Judging grips only at the moment of contact found 6 of 14 but called the scripts' strikes grips; judging strikes before the contact and grips at

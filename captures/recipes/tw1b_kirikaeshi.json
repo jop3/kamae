@@ -2,11 +2,11 @@
  "name": "Tsuzukiwaza 1: katatedori kirikaeshi, second pair",
  "source": "a private film, not for publication",
  "clip": "tw1b.mp4",
- "start": 18.3, "end": 21.2, "fps": 10,
- "people": [[708, 370], [1110, 360]],
+ "start": 23.4, "end": 25.2, "fps": 10,
+ "people": [[785, 357], [924, 357]],
  "tilt": 1,
  "uke_hakama": true,
  "attack": "katatedori", "technique": "kirikaeshi",
  "hands": false,
- "note": "named from the order of the techniques in the series; one side of two"
+ "note": "named from the order of the techniques in the series; one side of two; the first three techniques are done in turn, then again on the other side"
 }

@@ -1,0 +1,11 @@
+{
+ "name": "Tsuzukiwaza 1: katatedori kirikaeshi, second teacher",
+ "source": "a private film, not for publication",
+ "clip": "tw1w.mp4",
+ "start": 14.6, "end": 17.4, "fps": 10,
+ "people": [[410, 235], [230, 235]],
+ "uke_hakama": true,
+ "attack": "katatedori", "technique": "kirikaeshi",
+ "hands": false,
+ "note": "named from the order of the techniques in the series; one side of two; the first three techniques are done in turn, then again on the other side"
+}

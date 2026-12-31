@@ -1,0 +1,11 @@
+{
+ "name": "Tsuzukiwaza 1: katatedori kaitennage, second teacher",
+ "source": "a private film, not for publication",
+ "clip": "tw1w.mp4",
+ "start": 36.0, "end": 39.0, "fps": 10,
+ "people": [[413, 220], [310, 220]],
+ "uke_hakama": true,
+ "attack": "katatedori", "technique": "kaitennage",
+ "hands": false,
+ "note": "named from the order of the techniques in the series; one side of two; the first three techniques are done in turn, then again on the other side"
+}

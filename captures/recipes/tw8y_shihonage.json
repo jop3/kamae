@@ -1,0 +1,11 @@
+{
+ "name": "Tsuzukiwaza 8: yokomenuchi shihonage, first teacher",
+ "source": "a private film, not for publication",
+ "clip": "tw8y.mp4",
+ "start": 29.2, "end": 32.8, "fps": 10,
+ "people": [[354, 150], [171, 175]],
+ "uke_hakama": true,
+ "attack": "yokomenuchi", "technique": "shihonage",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye; one side of two"
+}

@@ -2,10 +2,10 @@
  "name": "Tsuzukiwaza 1: katatedori zenponage, first pair",
  "source": "a private film, not for publication",
  "clip": "tw1a.mp4",
- "start": 22.8, "end": 26.4, "fps": 10,
- "people": [[446, 215], [307, 210]],
+ "start": 14.0, "end": 16.2, "fps": 10,
+ "people": [[259, 215], [499, 235]],
  "uke_hakama": true,
  "attack": "katatedori", "technique": "zenponage",
  "hands": false,
- "note": "named from the order of the techniques in the series; one side of two"
+ "note": "named from the order of the techniques in the series; one side of two; the first three techniques are done in turn, then again on the other side"
 }

@@ -1,0 +1,11 @@
+{
+ "name": "Tsuzukiwaza 7: shomenuchi shihonage, second teacher",
+ "source": "a private film, not for publication",
+ "clip": "tw7w.mp4",
+ "start": 33.4, "end": 36.0, "fps": 10,
+ "people": [[262, 225], [343, 215]],
+ "uke_hakama": true,
+ "attack": "shomenuchi", "technique": "shihonage",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye; one side of two"
+}
