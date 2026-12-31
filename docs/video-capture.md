@@ -40,6 +40,12 @@ They are not part of this repository:
 4. Look at `captures/build/<slug>.overlay.jpg`: the figures drawn over the clip from the clip's own
    camera, and from the side; and at `<slug>.hands.jpg`: every hand close up, with the figure's fingers over it. Changing `phases`, `smooth` or who wears what needs only `--solve` (seconds).
 
+### A long film of many techniques
+
+`python3 tools/mocap/rounds.py film.mp4 --sheet rounds.jpg --out rounds.json` finds where two people meet, one goes down and they part (a minute or two per
+minute of film), and draws a row of pictures for each. Look at them: now and then it cuts one in two, joins two, or takes a bow for a technique. Then one recipe for each round,
+from just before the grip to the fall or the pin: some 14 minutes of work for 4.5 seconds at 10 frames a second.
+
 ## Watching and working with it
 
 - `GODOT=… python3 tools/gallery.py` puts every capture first on the gallery page. In 3D: **Hands** goes close up on the two hands nearest each other and follows them; **Clip's camera**

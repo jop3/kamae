@@ -1,0 +1,11 @@
+{
+ "name": "Tsuzukiwaza 1: katatedori kaitennage, first pair",
+ "source": "a private film, not for publication",
+ "clip": "tw1a.mp4",
+ "start": 36.2, "end": 40.4, "fps": 10,
+ "people": [[220, 202], [481, 235]],
+ "uke_hakama": true,
+ "attack": "katatedori", "technique": "kaitennage",
+ "hands": false,
+ "note": "named from the order of the techniques in the series; one side of two"
+}

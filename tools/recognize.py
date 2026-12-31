@@ -31,7 +31,7 @@ LINKS = [(s + a, s + b) for s in ("Left", "Right") for a, b in (("LowerArm", "Ha
 LINKS_AT_170 = 1.292  # metres of them in our figure
 # The names a technique's script goes by, the longest first; what is done, apart from what it answers.
 TECHNIQUES = ["ikkyo", "nikyo", "sankyo", "yonkyo", "gokyo", "iriminage", "kotegaeshi", "shihonage", "kaitennage", "tenchinage",
-              "kokyunage", "kokyudosa", "koshinage", "udekimenage", "jujigarami", "aikiotoshi", "sumiotoshi", "zenponage"]
+              "kokyunage", "kokyudosa", "koshinage", "udekimenage", "jujigarami", "aikiotoshi", "sumiotoshi", "zenponage", "kirikaeshi"]
 KNOWN = 0.25         # farther than this from everything, a movement is not known
 
 
@@ -157,6 +157,12 @@ def library(without=()):
     return [x for x in out if x[0] not in without]
 
 
+def film(slug):
+    """What a movement was cut from: two rounds of one film are the same two people on the same day, and prove nothing about each other."""
+    p = os.path.join(ROOT, "captures", "recipes", slug[len("film "):] + ".json")
+    return json.load(open(p))["clip"] if slug.startswith("film ") and os.path.exists(p) else slug
+
+
 def rank(scores):
     return sorted(scores.items(), key=lambda x: x[1])
 
@@ -189,20 +195,21 @@ def recognize(P, lib):
 
 
 def test():
-    """Each technique named by the others. The attacks prove little: the scripts are built from the same
-    catalogue they are compared with."""
+    """Each technique named by the others, a filmed one never by rounds of the same film. The attacks prove little: the scripts are
+    built from the same catalogue they are compared with."""
     lib = library()
+    of = {x[0]: film(x[0]) for x in lib}
     moves = [x for x in lib if x[2] and len(x[3]) > 3]
     count = {"named right": 0, "named wrong": 0, "not known": 0, "right name among the first three": 0}
     for slug, a, t, P in moves:
-        att, tech, _ = recognize(P, [x for x in lib if x[0] != slug])
-        others = any(x[2] == t and x[0] != slug for x in moves)
+        att, tech, _ = recognize(P, [x for x in lib if of[x[0]] != of[slug]])
+        others = any(x[2] == t and of[x[0]] != of[slug] for x in moves)
         v = verdict(tech)
         if others:
             count["not known" if v is None else "named right" if v == t else "named wrong"] += 1
             count["right name among the first three"] += t in [k for k, _ in tech[:3]]
         print("%-32s %-22s %-14s %s%s" % (slug, att[0][0] + ("" if att[0][0] == a or not a else " (WRONG)"), v or "not known", show(tech), "" if others else "   (the only one of its kind)"))
-    print(", ".join("%s %d" % x for x in count.items()), "of", sum(any(x[2] == y[2] and x[0] != y[0] for x in moves) for y in moves))
+    print(", ".join("%s %d" % x for x in count.items()), "of", sum(any(x[2] == y[2] and of[x[0]] != of[y[0]] for x in moves) for y in moves))
 
 
 def show(ranked):

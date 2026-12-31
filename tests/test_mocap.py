@@ -16,6 +16,7 @@ import people
 import readings
 import recognize
 import rig as rigmod
+import rounds
 import solve
 import weapons
 
@@ -231,6 +232,19 @@ def test_jo():
     ang = np.degrees(np.arccos(np.clip((v * u).sum(1), -1, 1)))
     check(np.median(ang) < 8 and np.median(np.abs(on - place)) < 0.04, "in space it points as it did, and the hands slide along it (%.0f degrees, %.1f cm off)"
           % (np.median(ang), 100 * np.median(np.abs(on - place))))
+
+
+def test_rounds():
+    """Three meetings: a throw, a pin, and a throw behind the other's back, where only their standing apart shows."""
+    every, gap, low = 0.2, [], []
+    for g, l, sec in ((1.6, 1, 2), (0.3, 0.9, 2), (0.9, 0.4, 1.4), (1.3, 0.95, 1), (0.3, 0.9, 2.4), (0.2, 0.3, 2), (0.9, 0.9, 1),
+                      (0.2, 0.9, 3.4), (0.55, 0.8, 0.6), (0.2, 0.9, 3.4), (1.5, 0.9, 2)):
+        k = int(round(sec / every)); gap += [g] * k; low += [l] * k
+    out = rounds.cut(np.array(gap), np.array(low), every)
+    check(len(out) == 4, "a film is cut where people part (%s)" % ", ".join("%.1f-%.1f" % x for x in out))
+    left = rounds.series([[(250, 400, 300), (580, 400, 300)]] * 5 + [[(250, 400, 300)]] * 5, every, 300, 640)[0]
+    hidden = rounds.series([[(250, 400, 300), (330, 400, 300)]] * 5 + [[(290, 400, 300)]] * 5, every, 300, 640)[0]
+    check(left[-1] > 2 and hidden[-1] < 0.1, "one who has left the picture is not near, one behind the other is (%.1f, %.1f)" % (left[-1], hidden[-1]))
 
 
 def test_smooth():

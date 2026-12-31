@@ -1,0 +1,11 @@
+{
+ "name": "Tsuzukiwaza 1: katatedori kokyunage, second pair",
+ "source": "a private film, not for publication",
+ "clip": "tw1b.mp4",
+ "start": 5.2, "end": 7.9, "fps": 10,
+ "people": [[663, 360], [1010, 375]],
+ "uke_hakama": true,
+ "attack": "katatedori", "technique": "kokyunage",
+ "hands": false,
+ "note": "named from the order of the techniques in the series; one side of two"
+}

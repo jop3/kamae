@@ -32,7 +32,7 @@ A recipe that says what its film shows teaches it, as soon as it is captured:
 ```
 
 Attack names are the keys of `data/attacks.json`, technique names those of `TECHNIQUES` in `tools/recognize.py`. A film is never
-compared with itself. Look at its `.overlay.jpg` first: a bad capture teaches the wrong thing. Films whose title or
+compared with itself, and `--test` never compares two rounds of one film (recipes with the same `clip`). Look at its `.overlay.jpg` first: a bad capture teaches the wrong thing. Films whose title or
 narration says what they show are the place to start; about five to ten of each technique, by different people, is a guess at
 what a first fair test needs. Hold whole teachers out when testing, not single clips, or it learns the teacher.
 
