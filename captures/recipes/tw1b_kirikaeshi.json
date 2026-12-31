@@ -4,6 +4,7 @@
  "clip": "tw1b.mp4",
  "start": 18.3, "end": 21.2, "fps": 10,
  "people": [[708, 370], [1110, 360]],
+ "tilt": 1,
  "uke_hakama": true,
  "attack": "katatedori", "technique": "kirikaeshi",
  "hands": false,

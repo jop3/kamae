@@ -45,6 +45,8 @@ They are not part of this repository:
 `python3 tools/mocap/rounds.py film.mp4 --sheet rounds.jpg --out rounds.json` finds where two people meet, one goes down and they part (a minute or two per
 minute of film), and draws a row of pictures for each. Look at them: now and then it cuts one in two, joins two, or takes a bow for a technique. Then one recipe for each round,
 from just before the grip to the fall or the pin: some 14 minutes of work for 4.5 seconds at 10 frames a second.
+When the camera stands still through the film, give every round the same `tilt`: each round guesses its own, and the guesses
+differ by several degrees. Judge it on several rounds, not one: a single pin can fit better with a tilt that spoils the others.
 
 ## Watching and working with it
 

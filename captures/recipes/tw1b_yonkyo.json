@@ -4,6 +4,7 @@
  "clip": "tw1b.mp4",
  "start": 53.8, "end": 58.8, "fps": 10,
  "people": [[549, 370], [860, 381]],
+ "tilt": 1,
  "uke_hakama": true,
  "attack": "katatedori", "technique": "yonkyo",
  "hands": false,
