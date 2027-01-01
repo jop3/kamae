@@ -53,6 +53,13 @@ from just before the grip to the fall or the pin: some 14 minutes of work for 4.
 When the camera stands still through the film, give every round the same `tilt`: each round guesses its own, and the guesses
 differ by several degrees. Judge it on several rounds, not one: a single pin can fit better with a tilt that spoils the others.
 
+### How tall they are
+
+A single picture cannot tell a tall person far off from a short one near by, and the body model makes everybody about 1.66 m. Who is the taller
+of two is told by the mat they both stand on, and each clip prints it ("Uke is 0.92 as tall as Tori"). One clip is right to within a few hundredths, and
+says nothing when somebody hardly stands upright in it. So when a film has several clips of the same two and they agree, give them all the usual value, `"uke_height": 0.92`.
+Know their real heights? `"heights": [178, 171]` (cm, Tori and Uke) is better still, and makes every distance right too. Only `--solve` is needed after it.
+
 ## Watching and working with it
 
 - `GODOT=… python3 tools/gallery.py` puts every capture first on the gallery page. In 3D: **Hands** goes close up on the two hands nearest each other and follows them; **Clip's camera**
@@ -100,7 +107,7 @@ movements that are known; `tests/test_capture.gd` holds the tool to the file, bo
   trusted over the depth, which had put some pins two metres apart. Tried on 107 grips, each left out of the solve in turn
   and the others kept: the hand came within 28 cm of the arm it held on average (36 before, when a grip counted only if the depth
   agreed already), and within 41 cm for nine of ten (60).
-  The lens is guessed unless `focal` is given.
+  The lens is guessed unless `focal` is given, and so is their size: metres are true only with `heights` in the recipe.
 - **Techniques on the knees are placed less surely.** Standing people say which way is up; kneeling ones hardly do,
   so the camera's tilt is then a guess, put right only when the figures come plainly off their pictures. If the figures float, sink or drift apart in depth, give `tilt`.
 - **What nobody can see is a guess**, a likely one: the solve says when a person was hidden, and for how many frames.

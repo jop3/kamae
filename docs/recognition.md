@@ -48,28 +48,28 @@ discriminant over the touch and half a second after it), and the two are added u
 | mae_geri | 7 of 7 |
 | katatedori | 25 of 27 |
 | ryokatadori | 10 of 11 |
-| ryotedori | 9 of 11 |
-| morotedori | 13 of 18 |
-| shomenuchi | 11 of 16 |
-| yokomenuchi | 12 of 21 |
-| ushiro_katatedori | 5 of 14 |
-| chudan_tsuki | 6 of 17 |
+| ryotedori | 8 of 11 |
+| morotedori | 14 of 18 |
+| shomenuchi | 13 of 16 |
+| yokomenuchi | 13 of 22 |
+| ushiro_katatedori | 6 of 14 |
+| chudan_tsuki | 7 of 17 |
 | katadori_menuchi | 3 of 9 |
-| ushiro_ryokatadori | 1 of 8 |
+| ushiro_ryokatadori | 0 of 8 |
 
-102 of 159 (2027-01-01). The closest film alone has 89 and the traits alone 94; they are wrong about different films, so together they are better, and for both
-teachers. Morotedori and ryotedori were never right while there was one teacher or a few short clips of them to go by; more films, and
+106 of 160 (2027-01-01). It was 102 of 159 before the captures took account of who is the taller (`docs/video-capture.md`); then the closest film alone had 89 and the
+traits alone 94. They are wrong about different films, so together they are better, and for both teachers. Morotedori and ryotedori were never right while there was one teacher or a few short clips of them to go by; more films, and
 clips that go on for a second after the touch, did that.
 
-**How sure**: the two ways agree on 88 of 159, 73 rightly. With a clear lead besides (27) the plain name is given, 26 rightly; the other 61 are "probably ...",
-47 rightly. The limit for a clear lead was chosen on these same films.
+**How sure**: the two ways agree on 90 of 160, 75 rightly. With a clear lead besides (27) the plain name is given, rightly each time; the other 63 are "probably ...",
+48 rightly. The limit for a clear lead was chosen on these same films.
 
 Attacks from behind are the weak side: Uke takes the wrist in front and is behind only later, or comes from behind to begin with, and no two films do it alike.
 Punches are taken for grips, since Tori's hand meets the fist.
 
 **From the front or from behind** (`SIDES`): ryokatadori and ushiro_ryokatadori are the same grip, and are now told apart by whether Tori's back is to Uke in the
 half second after the touch, whatever film is nearest. That took the two from 6 to 11 of 19 when it was made; with the films since, and both ways added up, it is
-11 of 19 still, but nearly all from the front.
+10 of 19, all from the front.
 
 What to expect of films not seen before is less than the table says:
 

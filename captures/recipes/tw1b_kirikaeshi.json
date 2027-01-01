@@ -4,6 +4,7 @@
  "clip": "tw1b.mp4",
  "start": 23.4, "end": 25.2, "fps": 10,
  "people": [[785, 357], [924, 357]],
+ "uke_height": 0.96,
  "tilt": 1,
  "uke_hakama": true,
  "by": "pair 1",

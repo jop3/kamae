@@ -5,7 +5,9 @@
           [--swap] [--fps 30] [--smooth 5] [--phase "0.0 Grepp" --phase "1.2 Kuzushi" ...]
 
 Takes seconds, so it can be repeated with other settings. In order:
-  1. One body per person: the median of what every frame thought their build was.
+  1. One body per person: the median of what every frame thought their build was. A single picture cannot tell a
+     tall person far off from a short one near by, and everybody comes out about 1.66 m; who is the taller of two
+     is told by the mat they both stand on (heights).
   2. Of the readings of every frame, the ones that lie on the person and move as a body does (readings.py).
      Turning: each joint's rotation over time, smoothed; where a person is hidden the movement goes on.
   3. Which way is up and where the mat is, from the feet and from people standing.
@@ -154,10 +156,15 @@ def kneeling(pts, rough):
     return shins, on
 
 
-def level(feet, upright, flat=(), tilt=None):
+TALLER = 0.04    # how much two people's heights are thought to differ, before looking
+
+
+def level(feet, upright, flat=(), tilt=None, who=None):
     """The up direction and the camera's height over the mat (in the first frame's camera axes, y
     down). `feet` are points that ought to be on the mat, `upright` the directions of people standing,
-    `flat` lines that lie along the mat (the shins of people kneeling)."""
+    `flat` lines that lie along the mat (the shins of people kneeling).
+    With `who`, whose foot each is (0 or 1), instead how much taller the second is than they were thought to be next to the first:
+    someone taken for too short is thought too near, with the feet too high."""
     flat = np.array(flat).reshape(-1, 3)
     flat = flat / np.linalg.norm(flat, axis=1, keepdims=True)
     lean = np.median(upright, axis=0) if len(upright) else np.array([0, -1.0, 0])
@@ -168,9 +175,12 @@ def level(feet, upright, flat=(), tilt=None):
 
     def cost(x):
         n = up(x)
-        z = (feet @ n + x[2]) / 0.06 / np.sqrt(len(feet)) * 6
+        size = np.exp(0.5 * x[3] * side) if len(x) > 3 else 1.0
+        z = ((feet @ n) * size + x[2]) / 0.06 / np.sqrt(len(feet)) * 6
         r = [np.sign(z) * np.sqrt(2 * (np.sqrt(1 + z ** 2) - 1)),       # a foot in the air counts for less
              [np.arccos(np.clip(n @ lean, -1, 1)) / np.radians(6), x[1] / np.radians(4)]]
+        if len(x) > 3:
+            r.append([x[3] / TALLER] + ([(x[0] - np.radians(tilt)) / 1e-3] if tilt is not None else []))
         if not len(upright):
             # Three weak clues: shins lie along the mat (the body model tilts them by some degrees, all
             # the same way, so many of them are no surer than a few), and people film from about here.
@@ -179,11 +189,62 @@ def level(feet, upright, flat=(), tilt=None):
     pitch = np.arctan2(-lean[2], -lean[1])
     x0 = [pitch, 0.0, 0.0]
     x0[2] = -np.median(feet @ up(x0))
+    if who is not None:
+        side = np.where(np.asarray(who) == 1, 1.0, -1.0)
+        return float(np.exp(least_squares(cost, x0 + [0.0]).x[3]))
     x = least_squares(cost, x0).x
     if tilt is not None:
         x[0] = np.radians(tilt)
         x[2] = -np.median(feet @ up(x))
     return up(x), x[2]
+
+
+def standing(people, w):
+    """(feet on the mat, the directions of those standing, whose each is, the shins of those kneeling, what they kneel on)."""
+    feet, upright, whose, flat, knees = [], [], [], [], []
+    for p, q in enumerate(people):
+        for t in range(len(w)):
+            if w[t, p] < 0.5:
+                continue
+            pts = q["cam0"][t] + q["t0"][t]
+            ankles, neck = pts[[4, 20]].mean(0), pts[110]
+            tall = np.linalg.norm(neck - ankles) / np.linalg.norm(q["bp"][110] - q["bp"][[4, 20]].mean(0))
+            axis = (neck - ankles) / np.linalg.norm(neck - ankles)
+            if tall > 0.9 and -axis[1] > 0.6:
+                upright.append(axis)
+                foot = pts[[8, 24]]
+                feet.append(foot[np.argmax(foot[:, 1])])
+                whose.append(p)
+            else:
+                shins, on = kneeling(pts, np.array([0, -1.0, 0]))
+                flat += shins
+                knees += on
+    return feet, upright, whose, flat, knees
+
+
+def resize(q, k):
+    """Somebody k times as tall, and so k times as far away: the picture is the same."""
+    for x in ("pos", "bp", "height", "t0", "cam0"):
+        q[x] = q[x] * k
+
+
+def heights(people, feet, upright, whose, tilt, ratio, real):
+    """Makes the two as tall as they are next to each other: as told in metres (real), as told of Uke next to Tori (ratio),
+    or as their feet on one mat say. True if anything changed."""
+    now = np.array([q["height"] for q in people])
+    if real:
+        want = np.array(real)
+    else:
+        if ratio:
+            k = ratio * now[0] / now[1]
+        elif min(np.bincount(np.array(whose, int), minlength=2)) >= 3:
+            k = level(np.array(feet), np.array(upright), tilt=tilt, who=whose)
+        else:
+            return False
+        want = now * [k ** -0.5, k ** 0.5]
+    for q, k in zip(people, want / now):
+        resize(q, k)
+    return True
 
 
 def best_tilt(people, feet, flat, guess, Rc, focal, c, w, h, fps, step=5):
@@ -340,6 +401,8 @@ def main():
     ap.add_argument("--no-weapons", action="store_true", help="empty hands, though weapons.py found something in them")
     ap.add_argument("--uke-hakama", action="store_true", help="Uke wears a hakama too")
     ap.add_argument("--tilt", type=float, help="degrees the camera looks down in the first frame, when you know better")
+    ap.add_argument("--heights", type=float, nargs=2, metavar=("TORI", "UKE"), help="in metres, when you know them")
+    ap.add_argument("--uke-height", type=float, help="next to Tori's, 0.95 for a little shorter; else each clip judges for itself")
     ap.add_argument("--fps", type=float, default=30.0)
     ap.add_argument("--smooth", type=float, default=5.0, help="Hz; lower is smoother, 3 for a slow clip, 8 for a fast one")
     ap.add_argument("--phase", action="append", default=[], help='"SECONDS NAME", seconds from the start of the capture')
@@ -394,27 +457,15 @@ def main():
 
     # Up and the mat.
     Rc = d["R"]
-    feet, upright, flat, knees = [], [], [], []
-    for p, q in enumerate(people):
+    for q in people:
         cam = q["pos"] @ FLIP
         t0 = np.array([translation(cam[t][SEEN], q["seen"][t][SEEN], d["focal"][t], c) for t in range(n)])
         q["t0"] = np.einsum("tji,tj->ti", Rc, t0)                      # hips frame origin, first camera's axes
         q["cam0"] = np.einsum("tji,tkj->tki", Rc, cam)
-        for t in range(n):
-            if w[t, p] < 0.5:
-                continue
-            pts = q["cam0"][t] + q["t0"][t]
-            ankles, neck = pts[[4, 20]].mean(0), pts[110]
-            tall = np.linalg.norm(neck - ankles) / np.linalg.norm(q["bp"][110] - q["bp"][[4, 20]].mean(0))
-            axis = (neck - ankles) / np.linalg.norm(neck - ankles)
-            if tall > 0.9 and -axis[1] > 0.6:
-                upright.append(axis)
-                foot = pts[[8, 24]]
-                feet.append(foot[np.argmax(foot[:, 1])])
-            else:
-                shins, on = kneeling(pts, np.array([0, -1.0, 0]))
-                flat += shins
-                knees += on
+    feet, upright, whose, flat, knees = standing(people, w)
+    if m == 2 and heights(people, feet, upright, whose, a.tilt, a.uke_height, a.heights):
+        print("Uke is %.2f as tall as Tori" % (people[1]["height"] / people[0]["height"]))
+        feet, upright, whose, flat, knees = standing(people, w)
     if len(upright) < 5 and len(flat) >= 5:
         print("nobody stands in this clip: the mat's tilt is a guess, from the shins of those kneeling (--tilt)")
         feet, upright = knees, []

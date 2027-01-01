@@ -16,6 +16,8 @@ The recipe:
    "phases": [[0, "Hanmi"], [1.2, "Kuzushi"]], seconds from the start of the capture
    "uke_hakama": true, "swap": false, "smooth": 5, "focal": null,
    "tilt": 4,                          degrees the camera looks down, if the solve has it wrong
+   "heights": [178, 171],               cm, Tori and Uke, when you know them
+   "uke_height": 0.96,                  or only Uke's next to Tori's; else each clip judges for itself
    "weapons": {"tori": "bokken", "uke": "jo"},    what they hold in both hands (a bokken with the right hand in front)
    "hands": false}                     do not look at the hands close up (three times as quick)
 
@@ -32,7 +34,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CAPTURES = os.path.join(ROOT, "captures")
 MOCAP = os.path.join(ROOT, "tools", "mocap")
 KEYS = {"name", "source", "clip", "start", "end", "fps", "people", "solo", "at", "phases", "uke_hakama", "swap",
-        "smooth", "focal", "tilt", "note", "attack", "technique", "by", "hands", "weapons"}
+        "smooth", "focal", "tilt", "heights", "uke_height", "note", "attack", "technique", "by", "hands", "weapons"}
 
 
 def commands(recipe, slug, clip, a):
@@ -52,6 +54,10 @@ def commands(recipe, slug, clip, a):
     solve = [os.path.join(MOCAP, "solve.py"), npz, out, "--name", r["name"], "--source", r.get("source", "")]
     if r.get("tilt") is not None:
         solve += ["--tilt=%g" % r["tilt"]]
+    if r.get("heights"):
+        solve += ["--heights"] + ["%g" % (x / 100) for x in r["heights"]]
+    if r.get("uke_height"):
+        solve += ["--uke-height", "%g" % r["uke_height"]]
     if r.get("smooth"):
         solve += ["--smooth", str(r["smooth"])]
     if r.get("swap"):

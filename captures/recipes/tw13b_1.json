@@ -4,6 +4,7 @@
  "clip": "tw13b.mp4",
  "start": 5.7, "end": 7.3, "fps": 10,
  "people": [[348, 381], [906, 434]],
+ "uke_height": 0.92,
  "uke_hakama": true,
  "by": "pair 2",
  "attack": "morotedori",

@@ -367,6 +367,26 @@ def test_level():
     check(np.degrees(np.arccos(np.clip(n @ up, -1, 1))) < 1.0 and abs(h - 1.5) < 0.05, "up and the camera's height come from feet and people standing")
 
 
+def test_heights():
+    """Two people on one mat, each taken for 1.66 m tall though one is 1.72 and the other 1.60: the picture is the same, the mat is not."""
+    rng = np.random.default_rng(6)
+    up = Rot.from_euler("x", 8, degrees=True).apply([0, -1.0, 0])
+    side = np.array([1.0, 0, 0]); ahead = np.cross(side, up) * np.sign(np.cross(side, up)[2])
+    whose = np.repeat([0, 1], 40)
+    true = np.array([side * rng.uniform(-1, 1) + ahead * rng.uniform(4, 6) - up * 1.5 for _ in whose])
+    upright = np.array([up + rng.normal(0, 0.05, 3) for _ in whose])
+    for a, b in ((1.72, 1.60), (1.66, 1.66), (1.62, 1.70)):
+        taken = true * (1.66 / np.where(whose == 1, b, a))[:, None] + rng.normal(0, 0.01, true.shape)
+        q = [{"height": 1.66, "pos": np.ones(3), "bp": np.ones(3), "t0": taken[whose == p], "cam0": np.ones(3)} for p in (0, 1)]
+        solve.heights(q, taken, upright, whose, None, None, None)
+        got = q[1]["height"] / q[0]["height"]
+        check(abs(got - b / a) < 0.015, "Uke's height next to Tori's, from the mat they share (%.3f, in truth %.3f)" % (got, b / a))
+    solve.heights(q, taken, upright, whose, None, 0.9, None)
+    told = q[1]["height"] / q[0]["height"]
+    solve.heights(q, taken, upright, whose, None, None, [1.80, 1.71])
+    check(abs(told - 0.9) < 1e-6 and abs(q[0]["height"] - 1.80) < 1e-6 and abs(q[1]["height"] - 1.71) < 1e-6, "or as the recipe says")
+
+
 def test_kneeling():
     """Two people sitting in seiza, the camera looking 12 degrees down: the shins say so, though they
     are not trusted alone."""
