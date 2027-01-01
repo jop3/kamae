@@ -32,7 +32,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CAPTURES = os.path.join(ROOT, "captures")
 MOCAP = os.path.join(ROOT, "tools", "mocap")
 KEYS = {"name", "source", "clip", "start", "end", "fps", "people", "solo", "at", "phases", "uke_hakama", "swap",
-        "smooth", "focal", "tilt", "note", "attack", "technique", "hands", "weapons"}
+        "smooth", "focal", "tilt", "note", "attack", "technique", "by", "hands", "weapons"}
 
 
 def commands(recipe, slug, clip, a):

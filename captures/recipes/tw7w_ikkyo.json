@@ -5,6 +5,7 @@
  "start": 14.4, "end": 16.7, "fps": 10,
  "people": [[210, 180], [355, 175]],
  "uke_hakama": true,
+ "by": "teacher 2",
  "attack": "shomenuchi", "technique": "ikkyo",
  "hands": false,
  "note": "named from the order of the techniques in the series, checked by eye; one side of two"

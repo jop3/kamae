@@ -5,6 +5,7 @@
  "start": 22.2, "end": 23.2, "fps": 10,
  "people": [[562, 249], [381, 247]],
  "uke_hakama": true,
+ "by": "teacher 2",
  "attack": "katadori_menuchi",
  "hands": false,
  "note": "only the attack; its name is the title of the series"

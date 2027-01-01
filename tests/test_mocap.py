@@ -247,6 +247,18 @@ def test_rounds():
     check(left[-1] > 2 and hidden[-1] < 0.1, "one who has left the picture is not near, one behind the other is (%.1f, %.1f)" % (left[-1], hidden[-1]))
 
 
+def test_attack_by_films():
+    """Attacks learned from movements, not poses: our scripts stand in for the films, seen from elsewhere, slower and on the other side."""
+    lib = {x[0]: (x[1], x[3]) for x in recognize.library() if not x[0].startswith("film ")}
+    films = [(s, lib[s][0], recognize.onset(lib[s][1])) for s in ("katatedori_ikkyo", "ryotedori_tenchinage", "ushiro_ryotedori_kotegaeshi", "morotedori_kokyunage")]
+    turn = np.array([[0, 0, 1.0], [0, 1, 0], [-1, 0, 0]])
+    for s, a, _ in films:
+        P = lib[s][1]
+        Q = recognize.mirrored(P[np.minimum(np.arange(0, len(P), 0.8).astype(int), len(P) - 1)]) @ turn * 0.93 + [1, 0, 2]
+        r = recognize.attack_by_films(Q, films)
+        check(r[0][0] == a and recognize.verdict(r, recognize.FILMED) == a, "%s known from a film of it (%s)" % (a, recognize.show(r)))
+
+
 def test_smooth():
     fps, t = 30.0, np.arange(90) / 30.0
     true = Rot.from_euler("y", 60 * np.sin(2 * np.pi * 0.8 * t)[:, None], degrees=True)

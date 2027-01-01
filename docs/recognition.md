@@ -8,7 +8,7 @@ python3 tools/recognize.py --test                  # each technique we have, nam
 A captured film and a technique script end as the same thing: two figures moving in metres. So a film is named in 3D,
 not from its picture. What is compared is how far each one's hands, feet, elbows, knees, head and hips are from their own and the
 other's, and how high over the mat; near distances count most, since a grip is what tells most techniques apart. The camera's
-place, the direction, left or right side, height and pace fall out (`tests/test_mocap.py` checks that they do). The attack is the moment in the first half most like
+place, the direction, left or right side, height and pace fall out (`tests/test_mocap.py` checks that they do). The attack is known by its first touch, from films of attacks (below), or for a script the moment in the first half most like
 one of `data/attacks.json`; the technique is the rest, run beside each known one at the pace that suits best. The number is a
 distance: 0 is the same movement, and past 0.25 the answer is "not known".
 
@@ -23,9 +23,25 @@ everything but its own film.
 - Four of the names were first given wrongly, and kokyunage then failed: **the first three techniques of this series are done in turn, then again on the
   other side**, while the rest have their two sides after each other. Never name by order without comparing the same round in two films.
 - Every distance between films is 0.4 to 0.8, so all 14 are "not known". The limit of 0.25 fits our own scripts, not films.
-- The attack is found in 2 of 14. The catalogue has one still pose for each, and Uke reaching for a wrist passes through something
-  like a punch. Judging grips only at the moment of contact found 6 of 14 but called the scripts' strikes grips; judging strikes before the contact and grips at
-  it saved the strikes and found 2. Neither is used. Films of the other attacks, by two teachers (`tw4y_1` ...), are there to learn it from.
+- The attack was found in 2 of 14 with the catalogue, one still pose for each attack: Uke reaching for a wrist passes through something like a punch.
+
+### Attacks, from films of them
+
+So attacks are now learned from films: the movement from half a second before Uke's hand first touches Tori to a third of a second after, run beside
+the same stretch of every filmed attack (`attack_by_films`). Seven attacks, each by two teachers, a person's own rounds never used to name that person's:
+
+| Attack | Nearest is right |
+|---|---|
+| katatedori | 14 of 14 |
+| yokomenuchi | 4 of 4 |
+| shomenuchi, ryokatadori | 3 of 4 each |
+| chudan_tsuki | 2 of 4 |
+| ryotedori | 1 of 4 |
+| katadori_menuchi | 0 of 4 |
+
+The settings were fixed after ten of the 24 clips that are not katatedori; of the 14 that came after, 7 were right (one in seven would be chance). Nearer than 0.35 the name is
+given: 20 right, 2 wrong, but that limit was set on these same clips, and most of them are katatedori. The others have four examples each to its fourteen, so it
+wins too often; more clips of the others are the cure. Script motions are still named by the catalogue.
 
 Before that, on our own scripts:
 
@@ -46,10 +62,10 @@ A recipe that says what its film shows teaches it, as soon as it is captured:
 "attack": "shomenuchi", "technique": "iriminage"
 ```
 
-A film of an attack alone names only `"attack"`; it is captured and kept, but not compared with yet.
+A film of an attack alone names only `"attack"`. `"by"` says who does it ("teacher 1", never a name): `--test` then keeps all of that person's rounds out.
 
 Attack names are the keys of `data/attacks.json`, technique names those of `TECHNIQUES` in `tools/recognize.py`. A film is never
-compared with itself, and `--test` never compares two rounds of one film (recipes with the same `clip`). Look at its `.overlay.jpg` first: a bad capture teaches the wrong thing. Films whose title or
+compared with itself, and `--test` never compares two rounds of one film (recipes with the same `by` or `clip`). Look at its `.overlay.jpg` first: a bad capture teaches the wrong thing. Films whose title or
 narration says what they show are the place to start; about five to ten of each technique, by different people, is a guess at
 what a first fair test needs. Hold whole teachers out when testing, not single clips, or it learns the teacher.
 

@@ -5,6 +5,7 @@
  "start": 33.4, "end": 36.4, "fps": 10,
  "people": [[295, 200], [334, 190]],
  "uke_hakama": true,
+ "by": "teacher 1",
  "attack": "shomenuchi", "technique": "shihonage",
  "hands": false,
  "note": "named from the order of the techniques in the series, checked by eye; one side of two"

@@ -5,6 +5,7 @@
  "start": 10.4, "end": 12.0, "fps": 10,
  "people": [[455, 225], [240, 225]],
  "uke_hakama": true,
+ "by": "teacher 2",
  "attack": "ryotedori", "technique": "kokyunage",
  "hands": false,
  "note": "named from the order of the techniques in the series, checked by eye; one side of two"

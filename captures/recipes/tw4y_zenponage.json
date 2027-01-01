@@ -5,6 +5,7 @@
  "start": 51.4, "end": 53.3, "fps": 10,
  "people": [[380, 175], [130, 190]],
  "uke_hakama": true,
+ "by": "teacher 1",
  "attack": "ryotedori", "technique": "zenponage",
  "hands": false,
  "note": "named from the order of the techniques in the series, checked by eye; one side of two"

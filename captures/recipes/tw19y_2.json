@@ -5,6 +5,7 @@
  "start": 21.5, "end": 22.4, "fps": 10,
  "people": [[244, 218], [587, 184]],
  "uke_hakama": true,
+ "by": "teacher 1",
  "attack": "chudan_tsuki",
  "hands": false,
  "note": "only the attack; its name is the title of the series"

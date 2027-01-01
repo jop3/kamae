@@ -5,6 +5,7 @@
  "start": 55.2, "end": 57.7, "fps": 10,
  "people": [[170, 175], [420, 175]],
  "uke_hakama": true,
+ "by": "teacher 1",
  "attack": "ryotedori", "technique": "kirikaeshi",
  "hands": false,
  "note": "named from the order of the techniques in the series, checked by eye; one side of two"

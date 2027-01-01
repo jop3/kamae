@@ -32,6 +32,7 @@ LINKS_AT_170 = 1.292  # metres of them in our figure
 # The names a technique's script goes by, the longest first; what is done, apart from what it answers.
 TECHNIQUES = ["ikkyo", "nikyo", "sankyo", "yonkyo", "gokyo", "iriminage", "kotegaeshi", "shihonage", "kaitennage", "tenchinage",
               "kokyunage", "kokyudosa", "koshinage", "udekimenage", "jujigarami", "aikiotoshi", "sumiotoshi", "zenponage", "kirikaeshi"]
+FILMED = 0.35        # farther than this from every filmed attack, an attack is not known
 KNOWN = 0.25         # farther than this from everything, a movement is not known
 
 
@@ -74,11 +75,15 @@ def load(path):
     return joints(x[at[at < n]], k, b, offsets, scales, m["moving"], rig.names, rig), m
 
 
+def size(P):
+    """Their height, from what does not bend: forearms and shins."""
+    link = lambda x, y: np.median(np.linalg.norm(P[:, :, KEYS.index(x)] - P[:, :, KEYS.index(y)], axis=2))
+    return 1.7 * sum(link(*q) for q in LINKS) / LINKS_AT_170
+
+
 def words(P):
     """What is compared, for every frame [frames, features]: distances, in body heights, near ones counting most."""
-    # Their size, from what does not bend: forearms and shins.
-    link = lambda x, y: np.median(np.linalg.norm(P[:, :, KEYS.index(x)] - P[:, :, KEYS.index(y)], axis=2))
-    tall = 1.7 * sum(link(*q) for q in LINKS) / LINKS_AT_170
+    tall = size(P)
     n, K = len(P), len(KEYS)
     near = lambda d: np.log(0.12 + d / tall)
     a, b = np.triu_indices(K, 1)
@@ -160,19 +165,51 @@ def library(without=()):
     return [x for x in out if x[0] not in without]
 
 
+def attacks_filmed(without=()):
+    """[(slug, attack, its beginning)] of every captured film whose recipe names the attack."""
+    out = []
+    for r in sorted(glob.glob(os.path.join(ROOT, "captures", "recipes", "*.json"))):
+        d, slug = json.load(open(r)), "film " + os.path.splitext(os.path.basename(r))[0]
+        c = os.path.join(ROOT, "captures", slug[5:] + ".json")
+        if d.get("attack") and slug not in without and os.path.exists(c):
+            out.append((slug, d["attack"], onset(load(c)[0])))
+    return out
+
+
+def onset(P):
+    """The attack itself: half a second before Uke's hand first comes to Tori's arms, trunk or head, to a third of a second after."""
+    hands = [KEYS.index("LeftHand"), KEYS.index("RightHand")]
+    upper = [i for i, k in enumerate(KEYS) if not k.endswith(("LowerLeg", "Foot"))]
+    d = np.linalg.norm(P[:, 1, hands][:, :, None] - P[:, 0, upper][:, None], axis=3).min((1, 2)) / size(P)
+    c = next((i for i in range(max(len(P) * 2 // 3, 1)) if d[i] < 0.15), len(P) // 2)
+    return P[max(0, c - 5):c + 4]
+
+
+def attack_by_films(P, films):
+    """The attacks, the likest first, going by films of them."""
+    ways, like = [words(onset(Q)) for Q in (P, mirrored(P))], {}
+    for _, a, Q in films:
+        W = words(Q)
+        like[a] = min(like.get(a, 9), min(far(w, W) for w in ways))
+    return rank(like)
+
+
 def film(slug):
-    """What a movement was cut from: two rounds of one film are the same two people on the same day, and prove nothing about each other."""
+    """Whose a movement is: who does it ("by" in the recipe), or else the film it was cut from. A teacher's own rounds prove nothing about each other."""
     p = os.path.join(ROOT, "captures", "recipes", slug[len("film "):] + ".json")
-    return json.load(open(p))["clip"] if slug.startswith("film ") and os.path.exists(p) else slug
+    if not slug.startswith("film ") or not os.path.exists(p):
+        return slug
+    d = json.load(open(p))
+    return d.get("by") or d["clip"]
 
 
 def rank(scores):
     return sorted(scores.items(), key=lambda x: x[1])
 
 
-def verdict(ranked):
+def verdict(ranked, near=KNOWN):
     """The name, if one is near enough to be believed; None otherwise."""
-    return ranked[0][0] if ranked and ranked[0][1] < KNOWN else None
+    return ranked[0][0] if ranked and ranked[0][1] < near else None
 
 
 def done(P):
@@ -198,7 +235,7 @@ def recognize(P, lib):
 
 
 def test():
-    """Each technique named by the others, a filmed one never by rounds of the same film. The attacks prove little: the scripts are
+    """Each technique named by the others, a filmed one never by rounds of the same person or film. The attacks prove little: the scripts are
     built from the same catalogue they are compared with."""
     lib = library()
     of = {x[0]: film(x[0]) for x in lib}
@@ -212,7 +249,21 @@ def test():
             count["not known" if v is None else "named right" if v == t else "named wrong"] += 1
             count["right name among the first three"] += t in [k for k, _ in tech[:3]]
         print("%-32s %-22s %-14s %s%s" % (slug, att[0][0] + ("" if att[0][0] == a or not a else " (WRONG)"), v or "not known", show(tech), "" if others else "   (the only one of its kind)"))
-    print(", ".join("%s %d" % x for x in count.items()), "of", sum(any(x[2] == y[2] and of[x[0]] != of[y[0]] for x in moves) for y in moves))
+    summary = ", ".join("%s %d" % x for x in count.items()) + " of %d" % sum(any(x[2] == y[2] and of[x[0]] != of[y[0]] for x in moves) for y in moves)
+    films, right, sure = attacks_filmed(), {}, [0, 0]
+    for slug, a, P in films:
+        rest = [x for x in films if film(x[0]) != film(slug)]
+        if a in [x[1] for x in rest]:
+            att = attack_by_films(P, rest)
+            n = right.setdefault(a, [0, 0])
+            n[0] += att[0][0] == a; n[1] += 1
+            if verdict(att, FILMED):
+                sure[att[0][0] != a] += 1
+            print("attack  %-24s %-18s %s%s" % (slug, a, "" if att[0][0] == a else "WRONG ", show(att)))
+    print(summary)
+    if right:
+        print("attacks by films of others, nearest right:", ", ".join("%s %d of %d" % (a, *n) for a, n in right.items()))
+        print("attacks near enough to be named: %d right, %d wrong" % tuple(sure))
 
 
 def show(ranked):
@@ -231,9 +282,12 @@ def main():
         slug = os.path.splitext(os.path.basename(c))[0]
         P, m = load(c)
         att, tech, like = recognize(P, library(without=("film " + slug,)))
-        print("%s   (0 is the same movement; past %.2f it is only the least unlike)" % (m.get("name", slug), KNOWN))
+        films = attacks_filmed(without=("film " + slug,)) if c.endswith(".json") else []
+        if len({x[1] for x in films}) > 2:      # a film is better known by films than by the catalogue's still poses
+            att = attack_by_films(P, films)
+        print("%s   (0 is the same movement; past %.2f, for an attack known from films %.2f, it is only the least unlike)" % (m.get("name", slug), KNOWN, FILMED))
         for what, r in (("attack", att), ("technique", tech), ("most like", like)):
-            print("  %-10s %-14s %s" % (what, "" if what == "most like" else verdict(r) or "not known", show(r)))
+            print("  %-10s %-14s %s" % (what, "" if what == "most like" else verdict(r, FILMED if what == "attack" and films else KNOWN) or "not known", show(r)))
 
 
 if __name__ == "__main__":
