@@ -6,8 +6,8 @@
 
 Takes seconds, so it can be repeated with other settings. In order:
   1. One body per person: the median of what every frame thought their build was. A single picture cannot tell a
-     tall person far off from a short one near by, and everybody comes out about 1.66 m; who is the taller of two
-     is told by the mat they both stand on (heights).
+     tall person far off from a short one near by, so they are taken to be 1.80 m on average; who is the taller
+     of two is told by the mat they both stand on (heights).
   2. Of the readings of every frame, the ones that lie on the person and move as a body does (readings.py).
      Turning: each joint's rotation over time, smoothed; where a person is hidden the movement goes on.
   3. Which way is up and where the mat is, from the feet and from people standing.
@@ -156,6 +156,7 @@ def kneeling(pts, rough):
     return shins, on
 
 
+USUAL = 1.80     # m: how tall people are when nobody says; a picture cannot tell, and the body model makes everybody 1.66
 TALLER = 0.04    # how much two people's heights are thought to differ, before looking
 
 
@@ -229,8 +230,14 @@ def resize(q, k):
 
 
 def heights(people, feet, upright, whose, tilt, ratio, real):
-    """Makes the two as tall as they are next to each other: as told in metres (real), as told of Uke next to Tori (ratio),
-    or as their feet on one mat say. True if anything changed."""
+    """Makes everybody as tall as told in metres (real), else USUAL on average, and two people as tall as they are next to
+    each other: as told of Uke next to Tori (ratio), or as their feet on one mat say. True if that much is known."""
+    k = USUAL / np.mean([q["height"] for q in people])
+    for q in people:
+        resize(q, k)
+    if len(people) != 2:
+        return False
+    feet = np.array(feet) * k
     now = np.array([q["height"] for q in people])
     if real:
         want = np.array(real)
@@ -238,10 +245,11 @@ def heights(people, feet, upright, whose, tilt, ratio, real):
         if ratio:
             k = ratio * now[0] / now[1]
         elif min(np.bincount(np.array(whose, int), minlength=2)) >= 3:
-            k = level(np.array(feet), np.array(upright), tilt=tilt, who=whose)
+            k = level(feet, np.array(upright), tilt=tilt, who=whose)
         else:
             return False
-        want = now * [k ** -0.5, k ** 0.5]
+        want = now * [1, k]
+        want *= USUAL / want.mean()
     for q, k in zip(people, want / now):
         resize(q, k)
     return True
@@ -463,9 +471,9 @@ def main():
         q["t0"] = np.einsum("tji,tj->ti", Rc, t0)                      # hips frame origin, first camera's axes
         q["cam0"] = np.einsum("tji,tkj->tki", Rc, cam)
     feet, upright, whose, flat, knees = standing(people, w)
-    if m == 2 and heights(people, feet, upright, whose, a.tilt, a.uke_height, a.heights):
+    if heights(people, feet, upright, whose, a.tilt, a.uke_height, a.heights):
         print("Uke is %.2f as tall as Tori" % (people[1]["height"] / people[0]["height"]))
-        feet, upright, whose, flat, knees = standing(people, w)
+    feet, upright, whose, flat, knees = standing(people, w)
     if len(upright) < 5 and len(flat) >= 5:
         print("nobody stands in this clip: the mat's tilt is a guess, from the shins of those kneeling (--tilt)")
         feet, upright = knees, []

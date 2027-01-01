@@ -381,6 +381,10 @@ def test_heights():
         solve.heights(q, taken, upright, whose, None, None, None)
         got = q[1]["height"] / q[0]["height"]
         check(abs(got - b / a) < 0.015, "Uke's height next to Tori's, from the mat they share (%.3f, in truth %.3f)" % (got, b / a))
+        check(abs(q[0]["height"] + q[1]["height"] - 2 * solve.USUAL) < 1e-6, "and both as tall as people usually are, on average")
+    alone = [{"height": 1.66, "pos": np.ones(3), "bp": np.ones(3), "t0": np.ones(3), "cam0": np.ones(3)}]
+    solve.heights(alone, [], [], [], None, None, None)
+    check(abs(alone[0]["height"] - solve.USUAL) < 1e-6 and abs(alone[0]["t0"][0] - solve.USUAL / 1.66) < 1e-6, "somebody alone too, and as much farther away")
     solve.heights(q, taken, upright, whose, None, 0.9, None)
     told = q[1]["height"] / q[0]["height"]
     solve.heights(q, taken, upright, whose, None, None, [1.80, 1.71])
