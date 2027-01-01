@@ -63,6 +63,9 @@ def choose(dets, points):
         picked = []
         for p in points:
             inside = [d for d in dets if d[0] <= p[0] <= d[2] and d[1] <= p[1] <= d[3] and not any(d is q for q in picked)]
+            if not inside:      # a point just off somebody still means them
+                off = lambda d: max(d[0] - p[0], p[0] - d[2], d[1] - p[1], p[1] - d[3]) / (d[3] - d[1])
+                inside = sorted((d for d in dets if off(d) < 0.05 and not any(d is q for q in picked)), key=off)[:1]
             if not inside:
                 raise SystemExit("nobody at %s in the first frame; people are at %s" % (p, dets[:, :4].astype(int).tolist()))
             # Of the boxes around the point, the one it is most in the middle of.

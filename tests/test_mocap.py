@@ -234,6 +234,18 @@ def test_jo():
           % (np.median(ang), 100 * np.median(np.abs(on - place))))
 
 
+def test_choose():
+    """Two people overlapping, pointed at by hand: a point a few pixels off one of them still means them; one in the empty room, nobody."""
+    dets = np.array([[850, 136, 1018, 639, 0.9], [788, 119, 910, 611, 0.9]], float)
+    a, b = capture.choose(dets, [(785.0, 357.0), (924.0, 357.0)])
+    check(a[0] == 788 and b[0] == 850, "a point just off somebody means them")
+    try:
+        capture.choose(dets, [(600.0, 357.0)])
+        check(False, "a point at nobody is refused")
+    except SystemExit:
+        check(True, "a point at nobody is refused")
+
+
 def test_rounds():
     """Three meetings: a throw, a pin, and a throw behind the other's back, where only their standing apart shows."""
     every, gap, low = 0.2, [], []
