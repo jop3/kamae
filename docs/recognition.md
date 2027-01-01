@@ -10,8 +10,9 @@ not from its picture. What is compared is how far each one's hands, feet, elbows
 other's, and how high over the mat; near distances count most, since a grip is what tells most techniques apart. The camera's
 place, the direction, left or right side, height and pace fall out (`tests/test_mocap.py` checks that they do). The attack is known by its first touch, from films of attacks (below), or for a script the moment in the first half most like
 one of `data/attacks.json`; the technique is the rest, run beside each known one at the pace that suits best. The number is a
-distance: 0 is the same movement. A name is given below 0.25, and for films also when one name has a clear lead: it is fairly near (0.5; an attack
-0.45) and at most 0.85 (an attack 0.77) of the way to the second. An attack that two ways of looking agree on is "probably" that one. Otherwise the answer is "not known", and the list says what it is least unlike.
+distance: 0 is the same movement. A name is given below 0.25, and for films also when one name has a clear lead: it is fairly near (0.5)
+and at most 0.85 of the way to the second. An attack is looked at in two ways, and its number is how far it is behind the likest: when the two ways agree it is
+named, with "probably" unless the lead is clear (1.5). Otherwise the answer is "not known", and the list says what it is least unlike.
 
 ## How good it is (2027-01-01): a name when it is clear, else the first three
 
@@ -39,37 +40,46 @@ Two series: seven techniques against katatedori by three pairs (`captures/recipe
 ### Attacks, from films of them
 
 So attacks are now learned from films: the movement from half a second before Uke's hand first touches Tori to a third of a second after, run beside
-the same stretch of every filmed attack (`attack_by_films`). Ten attacks, each by two teachers or more, a person's own rounds never used to name that person's:
+the same stretch of every filmed attack (`attack_by_films`). A second way learns from all films at once what tells the attacks apart (`Traits`, a linear
+discriminant over the touch and half a second after it), and the two are added up (`attack_by_both`). Eleven attacks, each by two teachers or more, a person's own rounds never used to name that person's:
 
 | Attack | Nearest is right |
 |---|---|
-| katatedori | 23 of 27 |
+| mae_geri | 7 of 7 |
+| katatedori | 25 of 27 |
+| ryokatadori | 10 of 11 |
+| ryotedori | 9 of 11 |
+| morotedori | 13 of 18 |
 | shomenuchi | 11 of 16 |
-| ryotedori | 8 of 11 |
-| ryokatadori | 8 of 11 |
-| morotedori | 6 of 10 |
-| yokomenuchi | 11 of 21 |
-| chudan_tsuki | 5 of 11 |
-| ushiro_katatedori | 3 of 7 |
-| ushiro_ryokatadori | 3 of 8 |
+| yokomenuchi | 12 of 21 |
+| ushiro_katatedori | 5 of 14 |
+| chudan_tsuki | 6 of 17 |
 | katadori_menuchi | 3 of 9 |
+| ushiro_ryokatadori | 1 of 8 |
 
-81 of 131 (2027-01-01). Morotedori and ryotedori were never right while there was one teacher or a few short clips of them to go by; more films, and
-clips that go on for a second after the touch, did that, not a better comparison. The clear-lead rule names 20, 17 rightly.
+102 of 159 (2027-01-01). The closest film alone has 89 and the traits alone 94; they are wrong about different films, so together they are better, and for both
+teachers. Morotedori and ryotedori were never right while there was one teacher or a few short clips of them to go by; more films, and
+clips that go on for a second after the touch, did that.
 
-**"Probably"**: a second way learns from all films at once what tells the attacks apart (`Traits`, a linear discriminant over the touch and half a second after it).
-Alone it is no better, but the two are wrong about different films. Where they agree the name is given as "probably ...": 76 of 131, 66 rightly.
+**How sure**: the two ways agree on 88 of 159, 73 rightly. With a clear lead besides (27) the plain name is given, 26 rightly; the other 61 are "probably ...",
+47 rightly. The limit for a clear lead was chosen on these same films.
+
+Attacks from behind are the weak side: Uke takes the wrist in front and is behind only later, or comes from behind to begin with, and no two films do it alike.
+Punches are taken for grips, since Tori's hand meets the fist.
 
 **From the front or from behind** (`SIDES`): ryokatadori and ushiro_ryokatadori are the same grip, and are now told apart by whether Tori's back is to Uke in the
-half second after the touch, whatever film is nearest. That took the two from 6 to 11 of 19.
+half second after the touch, whatever film is nearest. That took the two from 6 to 11 of 19 when it was made; with the films since, and both ways added up, it is
+11 of 19 still, but nearly all from the front.
 
 What to expect of films not seen before is less than the table says:
 
 - 32 clips captured after the comparison was fixed: 21 nearest right.
 - 12 more (four morotedori, and eight of ushiro_ryokatadori, which had never been filmed): 2 nearest right, none of the eight, and of the four given a
-  "probably" two were wrong. The rule for front and behind was made after seeing that, so it has had no fair test itself.
+  "probably" two were wrong. The rule for front and behind was made after seeing that.
+- 13 more of punches and kicks (Tsuzukiwaza 9): none of six punches, five of seven kicks, an attack never filmed before (the other teacher's films were enough).
+  Adding the two ways up was decided after seeing these, so it has had no fair test itself.
 
-Tried without gain: comparing longer after the touch; taking which way each faces from shoulders and hips instead of knees (a steadier direction, but 68 to 74 right
+Tried without gain: comparing longer after the touch; the traits of Uke's hands and feet alone; taking which way each faces from shoulders and hips instead of knees (a steadier direction, but 68 to 74 right
 against 76, the more it counted the worse).
 
 Script motions are still named by the catalogue.

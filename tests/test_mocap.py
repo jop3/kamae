@@ -301,7 +301,7 @@ def test_attack_by_films():
         P = lib[s][1]
         Q = recognize.mirrored(P[np.minimum(np.arange(0, len(P), 0.8).astype(int), len(P) - 1)]) @ turn * 0.93 + [1, 0, 2]
         r = recognize.attack_by_films(Q, films)
-        check(r[0][0] == a and recognize.verdict(r, recognize.ATTACK, 0) == a, "%s known from a film of it (%s)" % (a, recognize.show(r)))
+        check(r[0][0] == a and r[0][1] < 0.77 * r[1][1], "%s known from a film of it (%s)" % (a, recognize.show(r)))
 
 
 def test_traits():
@@ -318,6 +318,12 @@ def test_traits():
     turn = np.array([[0, 0, 1.0], [0, 1, 0], [-1, 0, 0]])
     got = [traits.name(recognize.mirrored(lib[s][1]) @ turn.T * 1.05) for s in some]
     check(got == [lib[s][0] for s in some], "attacks known by what they have in common (%s)" % ", ".join(got))
+    films = [(f[0], f[1], recognize.onset(lib[f[0]][1]), f[3], f[4]) for f in films]
+    both = [recognize.attack_by_both(recognize.mirrored(lib[s][1]) @ turn.T * 1.05, films, traits) for s in some]
+    check([r[0][0] for r, _ in both] == [lib[s][0] for s in some] and all(agreed for _, agreed in both), "and by both ways at once")
+    r = [("a", 0.0), ("b", recognize.LEAD + 0.1)]
+    said = [recognize.attack_named(r, True), recognize.attack_named([r[0], ("b", 0.1)], True), recognize.attack_named(r, False)]
+    check(said == ["a", "probably a", None], "a clear lead gives the name, a small one a probable name, and disagreement none")
 
 
 def test_sides():
