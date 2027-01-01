@@ -1,0 +1,12 @@
+{
+ "name": "katadori_menuchi, second teacher, 3",
+ "source": "a private film, not for publication",
+ "clip": "tw17w.mp4",
+ "start": 28.6, "end": 29.5, "fps": 10,
+ "people": [[385, 245], [165, 250]],
+ "uke_hakama": true,
+ "by": "teacher 2",
+ "attack": "katadori_menuchi",
+ "hands": false,
+ "note": "only the attack; its name is the title of the film"
+}
