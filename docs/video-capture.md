@@ -34,6 +34,9 @@ They are not part of this repository:
    is usually right by itself. Where it is not (the outline on somebody else, or on half a person), read the
    right box off the sheet (the scale along its edges is in the clip's own pixels) and give it:
    `"at": ["2.56 uke 198,190,356,328"]`. One is often enough: it is remembered from there on.
+   Two in white who pass in front of one another can come out with each other's names. If that leaves Tori on the mat at the end and Uke up, it is noticed
+   and they are followed again (`names.py`); an exchange in a clip that stops before the fall is not, so look at who is who after they pass. Giving any `at` turns this off,
+   as a technique where Tori really ends on the mat (kaeshi) needs.
 3. `python3 tools/capture.py captures/recipes/<slug>.json`. About 6 s per person and frame on four CPU cores, and
    twice more for the frames that need a second look (a 5 s clip at 12.5 fps: half an hour with step 2); with a GPU build of
    ONNX Runtime a small part of that. It can be stopped and goes on where it was.

@@ -12,6 +12,7 @@ sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__f
 import capture
 import hands
 import held
+import names
 import people
 import readings
 import recognize
@@ -244,6 +245,30 @@ def test_choose():
         check(False, "a point at nobody is refused")
     except SystemExit:
         check(True, "a point at nobody is refused")
+
+
+def test_names():
+    """Uke runs past behind Tori and is thrown. The outlines are right, but after they pass they carry each other's names."""
+    n = 30
+    right = np.zeros((n, 2, 4))
+    for i in range(n):
+        u = 10 + 4 * i if i < 20 else 86
+        right[i] = [[60, 20, 76, 80], [u, 20, u + 16, 80] if i < 20 else [u, 60, u + 34, 80]]
+    def drawn(boxes):
+        on = np.zeros((n, 2, 100, 140), bool)
+        for i in range(n):
+            for k in (1, 0):
+                x0, y0, x1, y1 = boxes[i, k].astype(int)
+                on[i, k, y0:y1, x0:x1] = True
+        return on
+    got = right.copy()
+    got[13:] = right[13:, ::-1]
+    seen, sure = np.ones((n, 2), bool), np.ones((n, 2))
+    fix = names.put_right(drawn(got), got, seen, sure)
+    check(fix is not None and abs(fix[0] - 13) <= 1, "two who got each other's names in passing are found out, and where")
+    check(fix is not None and all(np.allclose(b, right[i, k]) for k in (0, 1) for i, b in fix[1 + k].items()) and max(fix[1]) > 20,
+          "and are followed again by their own")
+    check(names.put_right(drawn(right), right, seen, sure) is None, "nobody else's names are touched")
 
 
 def test_rounds():

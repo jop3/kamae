@@ -25,6 +25,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import camera
 import models
+import names as namesmod
 import readings
 from people import People
 
@@ -167,6 +168,15 @@ def main():
         if str(o["clip"]) == os.path.basename(a.clip) and np.array_equal(o["times"], times) and o["asked"].shape == asked.shape and np.allclose(o["asked"], asked, atol=0.5):
             known = {x: o[x] for x in People.KEEP}
     who = People(shots, fps, dets, boxes, keys, view, models.Outliner, detect, known, say=lambda x: print(x, flush=True))
+    # Whoever passes behind the other may come out with the other's name. Places given by hand are believed instead.
+    if m == 2 and not a.at and namesmod.wrong_way(who.boxes, who.seen):
+        fix = namesmod.put_right(who.low > 0, who.boxes, who.seen, who.sure)
+        if fix:
+            print("Tori is the one on the mat at the end: the two got each other's names at %.2f s; following them again" % times[fix[0]], flush=True)
+            del who
+            who, known = People(shots, fps, dets, boxes, fix[1:], view, models.Outliner, detect, None, say=lambda x: print(x, flush=True)), None
+        if namesmod.wrong_way(who.boxes, who.seen):
+            print("TORI IS ON THE MAT AT THE END and Uke is not: if they are the wrong way round, swap them in \"people\", or say where one is after they pass (\"at\")", flush=True)
     if known is None:
         np.savez_compressed(kept, clip=os.path.basename(a.clip), times=times, asked=asked, **{x: getattr(who, x) for x in People.KEEP})
     boxes, seen = who.boxes, who.seen
