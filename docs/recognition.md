@@ -12,17 +12,19 @@ place, the direction, left or right side, height and pace fall out (`tests/test_
 one of `data/attacks.json`; the technique is the rest, run beside each known one at the pace that suits best. The number is a
 distance: 0 is the same movement, and past 0.25 the answer is "not known".
 
-## How good it is (2026-12-31): kinds, not yet names
+## How good it is (2027-01-01): kinds, not yet names
 
-The first fair test: one series, seven techniques against katatedori, by two pairs (`captures/recipes/tw1a_*`, `tw1b_*`), each round named by
-everything but its own film.
+The first fair test: one series, seven techniques against katatedori, by three pairs (`captures/recipes/tw1a_*`, `tw1b_*`, `tw1w_*`), each round named by
+everything but its own people's rounds.
 
-- Pin or throw: right for all 14, going by the nearest round of the other pair.
-- The name: the right one is nearest for 8 of the 11 rounds that have a counterpart in the other film. Ikkyo, yonkyo and kokyunage are
-  right for both pairs, kaitennage for one; nikyo for neither, being taken for ikkyo and yonkyo: they differ in the grip, and these were captured without the hands.
+- The name, each round compared only with the other two pairs' (22 rounds, seven techniques): the right one is nearest for 18. All 13 throws (kokyunage, kirikaeshi,
+  zenponage, kaitennage) are right; of the 9 pins, 5: ikkyo all three times, nikyo and yonkyo once each. The pins differ in the grip, and these were captured without the hands.
+- With two pairs it was 8 of 11: a third film of the same series did more than any change to the comparison.
+- Two of the third pair's rounds were first wrong because Tori and Uke had got each other's names in the capture as one passed behind the other. That is now noticed
+  (`tools/mocap/names.py`), and it is the first thing to check when a round is unlike all others of its name.
 - Four of the names were first given wrongly, and kokyunage then failed: **the first three techniques of this series are done in turn, then again on the
   other side**, while the rest have their two sides after each other. Never name by order without comparing the same round in two films.
-- Every distance between films is 0.4 to 0.8, so all 14 are "not known". The limit of 0.25 fits our own scripts, not films.
+- Every distance between films is 0.4 to 0.8, so all are "not known". The limit of 0.25 fits our own scripts, not films.
 - The attack was found in 2 of 14 with the catalogue, one still pose for each attack: Uke reaching for a wrist passes through something like a punch.
 
 ### Attacks, from films of them
@@ -32,15 +34,17 @@ the same stretch of every filmed attack (`attack_by_films`). Seven attacks, each
 
 | Attack | Nearest is right |
 |---|---|
-| katatedori | 21 of 21 |
+| katatedori | 21 of 22 |
 | yokomenuchi | 4 of 4 |
-| shomenuchi, ryokatadori | 3 of 4 each |
-| chudan_tsuki | 2 of 4 |
-| ryotedori, katadori_menuchi | 0 of 4 each |
+| shomenuchi | 3 of 4 |
+| ryokatadori | 9 of 11 |
+| chudan_tsuki | 5 of 11 |
+| katadori_menuchi | 4 of 9 |
+| ryotedori | 0 of 4 |
 
-The settings were fixed after ten of the 24 clips that are not katatedori; of the 14 that came after, 7 were right (one in seven would be chance). Nearer than 0.35 the name is
-given: 22 right, 2 wrong, but that limit was set on these same clips, and most of them are katatedori. The others have four examples each to its twenty-one, so it
-wins too often (the mean of the nearest two, three or four does no better than the nearest); more clips of the others are the cure. Script motions are still named by the catalogue.
+The settings were fixed after the first ten clips that are not katatedori. Of the 14 that came next 7 were right, and of the 19 after those (ryokatadori, chudan_tsuki, katadori_menuchi;
+by then with more examples of each) 13; one in seven would be chance. Nearer than 0.35 the name is given: 32 right, 5 wrong. The mistakes are mostly katatedori, which has twice
+the examples of any other. Script motions are still named by the catalogue.
 
 Before that, on our own scripts:
 

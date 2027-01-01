@@ -23,7 +23,9 @@ def wrong_way(boxes, seen):
         return False
     tall = np.median(boxes[: max(n // 4, 1), :, 3] - boxes[: max(n // 4, 1), :, 1])
     lower = np.median(boxes[last, 0, 1] - boxes[last, 1, 1])
-    return bool(lower > LOWER * tall and np.median(boxes[last, 0, 3] - boxes[last, 0, 1]) < DOWN * tall)
+    # Half of somebody hidden is not low: who is on the mat reaches down to where the other stands.
+    floor = np.median(boxes[last, 0, 3] - boxes[last, 1, 3]) > -0.2 * tall
+    return bool(floor and lower > LOWER * tall and np.median(boxes[last, 0, 3] - boxes[last, 0, 1]) < DOWN * tall)
 
 
 def exchange(on):
