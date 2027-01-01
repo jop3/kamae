@@ -4,6 +4,7 @@
  "clip": "tw17y.mp4",
  "start": 32.5, "end": 33.5, "fps": 10,
  "people": [[188, 183], [421, 228]],
+ "film_tilt": 7,
  "uke_hakama": true,
  "by": "teacher 1",
  "attack": "katadori_menuchi",

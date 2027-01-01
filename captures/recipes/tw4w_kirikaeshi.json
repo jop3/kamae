@@ -4,6 +4,7 @@
  "clip": "tw4w.mp4",
  "start": 47.2, "end": 50.3, "fps": 10,
  "people": [[465, 220], [115, 230]],
+ "film_tilt": -1,
  "uke_hakama": true,
  "by": "teacher 2",
  "attack": "ryotedori", "technique": "kirikaeshi",

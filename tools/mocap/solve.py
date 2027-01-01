@@ -156,6 +156,7 @@ def kneeling(pts, rough):
     return shins, on
 
 
+FILM = 1.25      # so much farther off its picture a clip may come with the tilt of its film as with its own guess
 USUAL = 1.80     # m: how tall people are when nobody says; a picture cannot tell, and the body model makes everybody 1.66
 TALLER = 0.04    # how much two people's heights are thought to differ, before looking
 
@@ -255,10 +256,8 @@ def heights(people, feet, upright, whose, tilt, ratio, real):
     return True
 
 
-def best_tilt(people, feet, flat, guess, Rc, focal, c, w, h, fps, step=5):
-    """Degrees the camera looks down in a clip where nobody stands: the guess, unless the figures, put on a mat
-    tilted so, come plainly off their pictures. Then the tilt nearest to it that lays them over as well as any does, or nearly.
-    (Steeper than that often fits as well: the picture alone cannot tell, so no farther than needed.)"""
+def off_picture(people, feet, flat, Rc, focal, c, w, h, fps):
+    """A function of the degrees a camera looks down: how far off their pictures the figures come on a mat tilted so, in heights."""
     obs = np.stack([q["seen"][:, SEEN] for q in people])
     size = np.array([q["height"] for q in people])[:, None] * focal / np.array([q["t0"][:, 2] for q in people]).clip(0.5)
 
@@ -275,6 +274,13 @@ def best_tilt(people, feet, flat, guess, Rc, focal, c, w, h, fps, step=5):
         Q = np.einsum("tij,mtkj->mtki", cam_R, rel + X[:, :, None] - [0, high, 0])
         e = np.linalg.norm(Q[..., :2] / Q[..., 2:].clip(0.3) * focal[None, :, None, None] + c - obs, axis=-1).mean(2) / size
         return float(np.average(e, weights=w.T + 1e-6))
+    return off
+
+
+def best_tilt(off, guess, step=5):
+    """Degrees the camera looks down in a clip where nobody stands: the guess, unless the figures, put on a mat
+    tilted so, come plainly off their pictures (off_picture). Then the tilt nearest to it that lays them over as well as any does, or nearly.
+    (Steeper than that often fits as well: the picture alone cannot tell, so no farther than needed.)"""
     own = off(guess)
     if own < OFF:
         return guess
@@ -283,6 +289,12 @@ def best_tilt(people, feet, flat, guess, Rc, focal, c, w, h, fps, step=5):
     if min(errs) > 0.5 * own:
         return guess
     return min((abs(t - guess), t) for t, e in zip(tilts, errs) if e < 1.4 * min(errs))[1]
+
+
+def film_tilt(off, own, film):
+    """Degrees the camera looks down: as in the rest of its film, unless the figures come plainly farther off their pictures with that
+    than with the clip's own guess. A clip alone is often some degrees wrong, but now and then somebody did tilt the camera."""
+    return film if off(film) <= FILM * off(own) else own
 
 
 def place(rel, obs, cam_R, focal, c, low, sole, start, w, h, fps, links):
@@ -409,6 +421,7 @@ def main():
     ap.add_argument("--no-weapons", action="store_true", help="empty hands, though weapons.py found something in them")
     ap.add_argument("--uke-hakama", action="store_true", help="Uke wears a hakama too")
     ap.add_argument("--tilt", type=float, help="degrees the camera looks down in the first frame, when you know better")
+    ap.add_argument("--film-tilt", type=float, help="what it usually is in the film the clip is from: taken unless the picture says otherwise")
     ap.add_argument("--heights", type=float, nargs=2, metavar=("TORI", "UKE"), help="in metres, when you know them")
     ap.add_argument("--uke-height", type=float, help="next to Tori's, 0.95 for a little shorter; else each clip judges for itself")
     ap.add_argument("--fps", type=float, default=30.0)
@@ -481,11 +494,18 @@ def main():
         print("nobody stands in this clip: the camera is taken to be level")
         feet = [q["cam0"][t][1:][np.argmax(q["cam0"][t][1:, 1])] + q["t0"][t] for q in people for t in range(n)]
     up, h = level(np.array(feet), np.array(upright), flat, a.tilt)
-    if a.tilt is None and not upright:
-        guess = np.degrees(np.arctan2(-up[2], -up[1]))
-        tilt = best_tilt(people, np.array(feet), flat, guess, Rc, d["focal"], c, w, h, fps)
-        if tilt != guess:
-            print("with the mat tilted %.0f deg they come off their pictures: %.0f deg" % (guess, tilt))
+    own = tilt = float(np.degrees(np.arctan2(-up[2], -up[1])))
+    if a.tilt is None:
+        off = off_picture(people, np.array(feet), flat, Rc, d["focal"], c, w, h, fps)
+        if not len(upright):
+            tilt = best_tilt(off, own)
+            if tilt != own:
+                print("with the mat tilted %.0f deg they come off their pictures: %.0f deg" % (own, tilt))
+        if a.film_tilt is not None:
+            tilt = film_tilt(off, tilt, a.film_tilt)
+            if tilt != a.film_tilt:
+                print("the camera looks %.0f deg down here, not %.0f as in the rest of the film" % (tilt, a.film_tilt))
+        if tilt != own:
             up, h = level(np.array(feet), np.array(upright), flat, tilt)
     fwd = np.array([0, 0, 1.0]); fwd -= up * (fwd @ up); fwd /= np.linalg.norm(fwd)
     # World axes: y up, the camera looking along -z, x to its right: rows are the world's axes seen

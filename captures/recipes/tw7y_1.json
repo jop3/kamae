@@ -4,6 +4,7 @@
  "clip": "tw7y.mp4",
  "start": 19.8, "end": 20.9, "fps": 10,
  "people": [[416, 214], [91, 274]],
+ "film_tilt": 5,
  "uke_hakama": true,
  "by": "teacher 1",
  "attack": "shomenuchi",

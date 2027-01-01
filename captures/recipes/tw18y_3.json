@@ -5,6 +5,7 @@
  "start": 24.8, "end": 26.3, "fps": 10,
  "people": [[477, 226], [268, 223]],
  "at": ["26.0 tori 323,143,402,320", "26.0 uke 402,150,505,337"],
+ "film_tilt": 6,
  "uke_hakama": true,
  "by": "teacher 1",
  "attack": "yokomenuchi",

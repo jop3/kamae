@@ -4,6 +4,7 @@
  "clip": "tw13w.mp4",
  "start": 42.6, "end": 44.1, "fps": 10,
  "people": [[418, 232], [171, 238]],
+ "film_tilt": 0,
  "uke_hakama": true,
  "by": "teacher 2",
  "attack": "morotedori",

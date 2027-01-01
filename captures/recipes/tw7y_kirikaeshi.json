@@ -4,6 +4,7 @@
  "clip": "tw7y.mp4",
  "start": 49.2, "end": 52.4, "fps": 10,
  "people": [[353, 180], [101, 180]],
+ "film_tilt": 5,
  "uke_hakama": true,
  "by": "teacher 1",
  "attack": "shomenuchi", "technique": "kirikaeshi",

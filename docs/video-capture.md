@@ -50,8 +50,10 @@ They are not part of this repository:
 `python3 tools/mocap/rounds.py film.mp4 --sheet rounds.jpg --out rounds.json` finds where two people meet, one goes down and they part (a minute or two per
 minute of film), and draws a row of pictures for each. Look at them: now and then it cuts one in two, joins two, or takes a bow for a technique. Then one recipe for each round,
 from just before the grip to the fall or the pin: some 14 minutes of work for 4.5 seconds at 10 frames a second.
-When the camera stands still through the film, give every round the same `tilt`: each round guesses its own, and the guesses
-differ by several degrees. Judge it on several rounds, not one: a single pin can fit better with a tilt that spoils the others.
+Each round guesses how far down the camera looks, and prints it; the guesses differ by several degrees. Give every round of a film the middle one of them as
+`"film_tilt": 5` and run `--solve` again. A round takes it unless its own picture comes out plainly worse with it (a quarter farther off), as where the camera was really
+tilted: 16 of 152 rounds. Over those 152 the figures lie as close to their pictures as with their own guesses, and the rounds of a film stand on the same mat.
+What the picture fits best is no better guide: taken alone it drove the rounds of a film further apart. `"tilt"` instead is never questioned.
 
 ### How tall they are
 

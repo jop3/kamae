@@ -5,6 +5,7 @@
  "start": 46.1, "end": 47.7, "fps": 10,
  "people": [[752, 419], [426, 484]],
  "uke_height": 0.92,
+ "film_tilt": -1,
  "uke_hakama": true,
  "by": "pair 2",
  "attack": "morotedori",

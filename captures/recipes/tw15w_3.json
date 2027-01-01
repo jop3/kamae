@@ -4,6 +4,7 @@
  "clip": "tw15w.mp4",
  "start": 29.5, "end": 31.0, "fps": 10,
  "people": [[240, 230], [456, 232]],
+ "film_tilt": 1,
  "uke_hakama": true,
  "by": "teacher 2",
  "attack": "ushiro_ryokatadori",

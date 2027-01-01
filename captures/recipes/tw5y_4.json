@@ -4,6 +4,7 @@
  "clip": "tw5y.mp4",
  "start": 33.7, "end": 34.6, "fps": 10,
  "people": [[305, 199], [68, 229]],
+ "film_tilt": 8,
  "uke_hakama": true,
  "by": "teacher 1",
  "attack": "ryokatadori",

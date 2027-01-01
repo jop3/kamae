@@ -4,6 +4,7 @@
  "clip": "tw14w.mp4",
  "start": 62.7, "end": 64.2, "fps": 10,
  "people": [[211, 222], [342, 255]],
+ "film_tilt": 1,
  "uke_hakama": true,
  "by": "teacher 2",
  "attack": "ryotedori",

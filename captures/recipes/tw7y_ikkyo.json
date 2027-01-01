@@ -4,6 +4,7 @@
  "clip": "tw7y.mp4",
  "start": 20.2, "end": 23.0, "fps": 10,
  "people": [[425, 200], [129, 230]],
+ "film_tilt": 5,
  "uke_hakama": true,
  "by": "teacher 1",
  "attack": "shomenuchi", "technique": "ikkyo",

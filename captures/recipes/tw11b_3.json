@@ -4,6 +4,7 @@
  "clip": "tw11b.mp4",
  "start": 29.4, "end": 31.0, "fps": 10,
  "people": [[856, 418], [396, 450]],
+ "film_tilt": -1,
  "uke_hakama": true,
  "by": "pair 2",
  "attack": "katatedori",

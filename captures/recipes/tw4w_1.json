@@ -4,6 +4,7 @@
  "clip": "tw4w.mp4",
  "start": 10.2, "end": 11.2, "fps": 10,
  "people": [[449, 229], [184, 240]],
+ "film_tilt": -1,
  "uke_hakama": true,
  "by": "teacher 2",
  "attack": "ryotedori",

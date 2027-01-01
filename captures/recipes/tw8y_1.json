@@ -4,6 +4,7 @@
  "clip": "tw8y.mp4",
  "start": 19.2, "end": 20.3, "fps": 10,
  "people": [[390, 160], [158, 209]],
+ "film_tilt": 8,
  "uke_hakama": true,
  "by": "teacher 1",
  "attack": "yokomenuchi",

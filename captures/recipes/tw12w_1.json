@@ -4,6 +4,7 @@
  "clip": "tw12w.mp4",
  "start": 10.9, "end": 12.4, "fps": 10,
  "people": [[419, 232], [264, 236]],
+ "film_tilt": 1,
  "uke_hakama": true,
  "by": "teacher 2",
  "attack": "ushiro_katatedori",

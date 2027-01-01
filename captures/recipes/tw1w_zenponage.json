@@ -4,6 +4,7 @@
  "clip": "tw1w.mp4",
  "start": 18.6, "end": 20.8, "fps": 10,
  "people": [[365, 215], [120, 215]],
+ "film_tilt": 0,
  "uke_hakama": true,
  "by": "teacher 2",
  "attack": "katatedori", "technique": "zenponage",

@@ -4,6 +4,7 @@
  "clip": "tw8y.mp4",
  "start": 24.4, "end": 27.4, "fps": 10,
  "people": [[370, 135], [284, 145]],
+ "film_tilt": 8,
  "uke_hakama": true,
  "by": "teacher 1",
  "attack": "yokomenuchi", "technique": "shihonage",

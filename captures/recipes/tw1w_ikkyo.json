@@ -5,6 +5,7 @@
  "start": 46.2, "end": 49.5, "fps": 10,
  "people": [[514, 225], [365, 225]],
  "at": ["47.1 tori 354,202,457,344", "47.1 uke 440,191,522,355"],
+ "film_tilt": 0,
  "uke_hakama": true,
  "by": "teacher 2",
  "attack": "katatedori", "technique": "ikkyo",

@@ -4,6 +4,7 @@
  "clip": "tw1w.mp4",
  "start": 14.6, "end": 17.4, "fps": 10,
  "people": [[410, 235], [230, 235]],
+ "film_tilt": 0,
  "uke_hakama": true,
  "by": "teacher 2",
  "attack": "katatedori", "technique": "kirikaeshi",

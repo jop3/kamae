@@ -433,10 +433,11 @@ def test_best_tilt():
         p = cam0 + t0[:, None]
         people.append({"cam0": cam0, "t0": t0, "height": 1.7, "seen": p[..., :2] / p[..., 2:] * f + c})
         feet += list(p[:, [4, 20]].reshape(-1, 3))
-    args = (people, np.array(feet), [], 5.0, np.tile(np.eye(3), (T, 1, 1)), np.full(T, f), c, np.ones((T, 2)), 1.5, 10.0)
-    got = solve.best_tilt(*args)
+    off = solve.off_picture(people, np.array(feet), [], np.tile(np.eye(3), (T, 1, 1)), np.full(T, f), c, np.ones((T, 2)), 1.5, 10.0)
+    got = solve.best_tilt(off, 5.0)
     check(abs(got - 30) <= 10, "a mat guessed level is tilted as the picture needs (%.0f deg, 30 is right)" % got)
-    check(solve.best_tilt(*args[:3], 29.0, *args[4:]) == 29.0, "a guess that fits is left alone")
+    check(solve.best_tilt(off, 29.0) == 29.0, "a guess that fits is left alone")
+    check(solve.film_tilt(off, 22.0, 30.0) == 30.0 and solve.film_tilt(off, 29.0, 5.0) == 29.0, "the film's tilt is taken, unless the picture says this clip has another")
 
 
 def test_links():

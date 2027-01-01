@@ -4,6 +4,7 @@
  "clip": "tw3y.mp4",
  "start": 15.0, "end": 16.5, "fps": 10,
  "people": [[450, 185], [227, 225]],
+ "film_tilt": 6,
  "uke_hakama": true,
  "by": "teacher 1",
  "attack": "morotedori",

@@ -4,6 +4,7 @@
  "clip": "tw8a.mp4",
  "start": 12.1, "end": 13.1, "fps": 10,
  "people": [[419, 453], [866, 412]],
+ "film_tilt": -1,
  "uke_hakama": true,
  "by": "pair 1",
  "attack": "yokomenuchi",

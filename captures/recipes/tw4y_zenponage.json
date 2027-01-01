@@ -4,6 +4,7 @@
  "clip": "tw4y.mp4",
  "start": 51.4, "end": 53.3, "fps": 10,
  "people": [[380, 175], [130, 190]],
+ "film_tilt": 5,
  "uke_hakama": true,
  "by": "teacher 1",
  "attack": "ryotedori", "technique": "zenponage",

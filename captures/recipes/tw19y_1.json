@@ -4,6 +4,7 @@
  "clip": "tw19y.mp4",
  "start": 14.4, "end": 15.4, "fps": 10,
  "people": [[337, 194], [586, 184]],
+ "film_tilt": 3,
  "uke_hakama": true,
  "by": "teacher 1",
  "attack": "chudan_tsuki",

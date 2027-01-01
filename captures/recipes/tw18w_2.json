@@ -4,6 +4,7 @@
  "clip": "tw18w.mp4",
  "start": 18.6, "end": 20.1, "fps": 10,
  "people": [[132, 248], [358, 249]],
+ "film_tilt": 0,
  "uke_hakama": true,
  "by": "teacher 2",
  "attack": "yokomenuchi",

@@ -4,6 +4,7 @@
  "clip": "tw1a.mp4",
  "start": 72.0, "end": 78.4, "fps": 10,
  "people": [[425, 219], [230, 220]],
+ "film_tilt": 6,
  "uke_hakama": true,
  "by": "teacher 1",
  "attack": "katatedori", "technique": "nikyo",
