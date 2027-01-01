@@ -169,29 +169,61 @@ def library(without=()):
 
 
 def attacks_filmed(without=()):
-    """[(slug, attack, its beginning)] of every captured film whose recipe names the attack."""
+    """[(slug, attack, its onset, its moment, the moment mirrored, all of it)] of every captured film whose recipe names the attack."""
     out = []
     for r in sorted(glob.glob(os.path.join(ROOT, "captures", "recipes", "*.json"))):
         d, slug = json.load(open(r)), "film " + os.path.splitext(os.path.basename(r))[0]
         c = os.path.join(ROOT, "captures", slug[5:] + ".json")
         if d.get("attack") and slug not in without and os.path.exists(c):
-            out.append((slug, d["attack"], onset(load(c)[0])))
+            P = load(c)[0]
+            out.append((slug, d["attack"], onset(P), moment(P), moment(mirrored(P)), P))
     return out
 
 
-def onset(P):
-    """The attack itself: half a second before Uke's hand first comes to Tori's arms, trunk or head, to a third of a second after."""
+def touch(P):
+    """The frame where Uke's hand first comes to Tori's arms, trunk or head."""
     hands = [KEYS.index("LeftHand"), KEYS.index("RightHand")]
     upper = [i for i, k in enumerate(KEYS) if not k.endswith(("LowerLeg", "Foot"))]
     d = np.linalg.norm(P[:, 1, hands][:, :, None] - P[:, 0, upper][:, None], axis=3).min((1, 2)) / size(P)
-    c = next((i for i in range(max(len(P) * 2 // 3, 1)) if d[i] < 0.15), len(P) // 2)
+    return next((i for i in range(max(len(P) * 2 // 3, 1)) if d[i] < 0.15), len(P) // 2)
+
+
+def onset(P):
+    """The attack itself: half a second before the touch to a third of a second after."""
+    c = touch(P)
     return P[max(0, c - 5):c + 4]
+
+
+def moment(P):
+    """The touch and the half second after it, as one row of numbers, for Traits."""
+    c = touch(P)
+    return words(P)[np.clip(np.arange(c - 1, c + 6), 0, len(P) - 1)].ravel()
+
+
+class Traits:
+    """What tells the attacks apart, learned from all films of them at once (a linear discriminant), where
+    attack_by_films asks for the one film that is most alike. The two are as often right, but not wrong about the same films."""
+
+    def __init__(self, films):
+        X = np.concatenate([[f[3] for f in films], [f[4] for f in films]])
+        names = np.array([f[1] for f in films] * 2)
+        self.names = sorted(set(names))
+        mean = np.stack([X[names == a].mean(0) for a in self.names])
+        self.mid = mean.mean(0)
+        Z = np.concatenate([X[names == a] - mean[k] for k, a in enumerate(self.names)]) / np.sqrt(len(X))
+        ridge = 0.3 * (Z ** 2).sum() / min(Z.shape)
+        V = mean - self.mid
+        self.W = (V - (V @ Z.T) @ np.linalg.inv(Z @ Z.T + ridge * np.eye(len(Z))) @ Z) / ridge
+        self.b = -0.5 * (V * self.W).sum(1)
+
+    def name(self, P):
+        return self.names[int(np.argmax(np.max([(moment(Q) - self.mid) @ self.W.T + self.b for Q in (P, mirrored(P))], axis=0)))]
 
 
 def attack_by_films(P, films):
     """The attacks, the likest first, going by films of them. `P` is the attack alone: its onset()."""
     ways, like = [words(Q) for Q in (P, mirrored(P))], {}
-    for _, a, Q in films:
+    for _, a, Q, *_ in films:
         W = words(Q)
         like[a] = min(like.get(a, 9), min(far(w, W) for w in ways))
     return rank(like)
@@ -257,8 +289,8 @@ def test():
             count["right name among the first three"] += t in [k for k, _ in tech[:3]]
         print("%-32s %-22s %-14s %s%s" % (slug, a + " (filmed)" if slug.startswith("film ") else att[0][0] + ("" if att[0][0] == a or not a else " (WRONG)"), v or "not known", show(tech), "" if others else "   (the only one of its kind)"))
     summary = ", ".join("%s %d" % x for x in count.items()) + " of %d" % sum(any(x[2] == y[2] and of[x[0]] != of[y[0]] for x in moves) for y in moves)
-    films, right, sure = attacks_filmed(), {}, [0, 0]
-    for slug, a, P in films:
+    films, right, sure, likely, traits = attacks_filmed(), {}, [0, 0], [0, 0], {}
+    for slug, a, P, _, _, whole in films:
         rest = [x for x in films if film(x[0]) != film(slug)]
         if a in [x[1] for x in rest]:
             att = attack_by_films(P, rest)
@@ -266,11 +298,17 @@ def test():
             n[0] += att[0][0] == a; n[1] += 1
             if verdict(att, ATTACK, 0):
                 sure[att[0][0] != a] += 1
-            print("attack  %-24s %-18s %s%s" % (slug, a, "" if att[0][0] == a else "WRONG ", show(att)))
+            who = film(slug)
+            traits[who] = traits.get(who) or Traits(rest)
+            same = traits[who].name(whole) == att[0][0]
+            if same:
+                likely[att[0][0] != a] += 1
+            print("attack  %-24s %-18s %s%s%s" % (slug, a, "" if att[0][0] == a else "WRONG ", show(att), "   (both ways)" if same else ""))
     print(summary)
     if right:
         print("attacks by films of others, nearest right:", ", ".join("%s %d of %d" % (a, *n) for a, n in right.items()))
         print("attacks clear enough to be named: %d right, %d wrong, of %d" % (*sure, sum(n for _, n in right.values())))
+        print("attacks both ways agree on, so probably: %d right, %d wrong" % tuple(likely))
 
 
 def show(ranked):
@@ -290,12 +328,15 @@ def main():
         P, m = load(c)
         att, tech, like = recognize(P, library(without=("film " + slug,)))
         films = attacks_filmed(without=("film " + slug,)) if c.endswith(".json") else []
-        filmed = len({x[1] for x in films}) > 2
+        filmed, maybe = len({x[1] for x in films}) > 2, None
         if filmed:      # a film is better known by films than by the catalogue's still poses
             att = attack_by_films(onset(P), films)
+            maybe = "probably " + att[0][0] if Traits(films).name(P) == att[0][0] else None
         print("%s   (0 is the same movement; without a clear lead over the second it is only the least unlike)" % m.get("name", slug))
         for what, r in (("attack", att), ("technique", tech), ("most like", like)):
-            print("  %-10s %-14s %s" % (what, "" if what == "most like" else verdict(r, *(ATTACK, 0) if what == "attack" and filmed else (TECHNIQUE,) if what == "technique" and c.endswith(".json") else ()) or "not known", show(r)))
+            limits = (ATTACK, 0) if what == "attack" and filmed else (TECHNIQUE,) if what == "technique" and c.endswith(".json") else ()
+            name = "" if what == "most like" else verdict(r, *limits) or (maybe if what == "attack" else None) or "not known"
+            print("  %-10s %-26s %s" % (what, name, show(r)))
 
 
 if __name__ == "__main__":

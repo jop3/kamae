@@ -11,7 +11,7 @@ other's, and how high over the mat; near distances count most, since a grip is w
 place, the direction, left or right side, height and pace fall out (`tests/test_mocap.py` checks that they do). The attack is known by its first touch, from films of attacks (below), or for a script the moment in the first half most like
 one of `data/attacks.json`; the technique is the rest, run beside each known one at the pace that suits best. The number is a
 distance: 0 is the same movement. A name is given below 0.25, and for films also when one name has a clear lead: it is fairly near (0.5; an attack
-0.45) and at most 0.85 (an attack 0.77) of the way to the second. Otherwise the answer is "not known", and the list says what it is least unlike.
+0.45) and at most 0.85 (an attack 0.77) of the way to the second. An attack that two ways of looking agree on is "probably" that one. Otherwise the answer is "not known", and the list says what it is least unlike.
 
 ## How good it is (2027-01-01): a name when it is clear, else the first three
 
@@ -43,19 +43,24 @@ the same stretch of every filmed attack (`attack_by_films`). Seven attacks, each
 
 | Attack | Nearest is right |
 |---|---|
-| katatedori | 21 of 23 |
-| shomenuchi | 13 of 16 |
-| ryokatadori | 9 of 11 |
+| katatedori | 23 of 27 |
+| shomenuchi | 11 of 15 |
+| ryotedori | 8 of 11 |
+| morotedori | 4 of 6 |
+| ryokatadori | 7 of 11 |
+| yokomenuchi | 11 of 20 |
 | chudan_tsuki | 5 of 11 |
-| katadori_menuchi | 3 of 9 |
 | ushiro_katatedori | 3 of 7 |
-| yokomenuchi | 3 of 12 |
-| morotedori | 0 of 8 |
-| ryotedori | 0 of 4 |
+| katadori_menuchi | 3 of 9 |
 
-57 of 101. With seven attacks it was 55 of 79; of the last 22 clips (morotedori, ushiro_katatedori, and yokomenuchi by another pair), seen after the
-method was fixed, only 3 are right. Most mistakes are grips taken for another grip, often katatedori, which has the most examples.
-Of the 101, 20 have a clear lead and are named, 19 of them rightly; the old limit, a distance of 0.35, named 52 and got 16 wrong.
+75 of 117 (2027-01-01). The last 32 of them were captured after the method was fixed: 21 right. Morotedori and ryotedori were never right while there was
+one teacher or a few short clips of them to go by; more films, and clips that go on for a second after the touch, did that, not a better comparison.
+The clear-lead rule names 19 of the 117, 17 rightly.
+
+**"Probably"**: a second way learns from all films at once what tells the attacks apart (`Traits`, a linear discriminant over the touch and half a second after it).
+Alone it is no better (76 of 117, and 21 of the same 32), but the two are wrong about different films. Where they agree the name is given as
+"probably ...": 73 of 117, 63 rightly (17 of 20 among the 32). Its settings came from the first 85 films; that the two should agree was thought of after seeing the 32 results, but has
+nothing in it to tune. Comparing longer after the touch did not help.
 
 Script motions are still named by the catalogue.
 

@@ -304,6 +304,22 @@ def test_attack_by_films():
         check(r[0][0] == a and recognize.verdict(r, recognize.ATTACK, 0) == a, "%s known from a film of it (%s)" % (a, recognize.show(r)))
 
 
+def test_traits():
+    """The second way to know an attack: what they have in common, from several of each, seen from elsewhere and on the other side."""
+    rng = np.random.default_rng(8)
+    lib = {x[0]: (x[1], x[3]) for x in recognize.library() if not x[0].startswith("film ")}
+    some = ("katatedori_ikkyo", "ryotedori_tenchinage", "ushiro_ryotedori_kotegaeshi", "shomenuchi_ikkyo")
+    films = []
+    for s in some:
+        for k in range(3):
+            P = lib[s][1] + rng.normal(0, 0.02, lib[s][1].shape)
+            films.append((s, lib[s][0], None, recognize.moment(P), recognize.moment(recognize.mirrored(P))))
+    traits = recognize.Traits(films)
+    turn = np.array([[0, 0, 1.0], [0, 1, 0], [-1, 0, 0]])
+    got = [traits.name(recognize.mirrored(lib[s][1]) @ turn.T * 1.05) for s in some]
+    check(got == [lib[s][0] for s in some], "attacks known by what they have in common (%s)" % ", ".join(got))
+
+
 def test_smooth():
     fps, t = 30.0, np.arange(90) / 30.0
     true = Rot.from_euler("y", 60 * np.sin(2 * np.pi * 0.8 * t)[:, None], degrees=True)
