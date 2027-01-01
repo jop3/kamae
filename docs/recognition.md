@@ -36,6 +36,8 @@ Two series: seven techniques against katatedori by three pairs (`captures/recipe
   were chosen on these same rounds, so expect a little worse.
 - Learning what tells the names apart (a linear discriminant over the same distances) was worse for techniques, 21 to 24 of 37 against 29. Adding it to the
   nearest film, which helps with attacks, does not help here either: 28 to 36 of 49 against 34, by how it is done.
+- With all of Tsuzukiwaza 4 in, 67 rounds: 17 are named rightly, 1 wrongly, 9 are "probably" and right, 40 not known; the right name is among the first three for 61.
+  Zenponage and kirikaeshi are taken for each other: both end in a throw forwards.
 - "Probably" came later, with 49 filmed rounds: the nearest name is right for 34, and for 21 of the 24 with at most 0.9 of the way to the second. **It cannot tell
   a technique it has never seen**: with the right name taken out of the library, 15 of the 49 still get a name, 2 of them without the "probably".
 - The attack was found in 2 of 14 with the catalogue, one still pose for each attack: Uke reaching for a wrist passes through something like a punch.
@@ -50,22 +52,22 @@ discriminant over the touch and half a second after it), and the two are added u
 |---|---|
 | mae_geri | 7 of 7 |
 | katatedori | 25 of 27 |
-| ryokatadori | 10 of 11 |
-| ryotedori | 8 of 11 |
-| morotedori | 14 of 18 |
+| ryokatadori | 9 of 11 |
 | shomenuchi | 13 of 16 |
-| yokomenuchi | 13 of 22 |
+| morotedori | 14 of 18 |
+| ryotedori | 16 of 23 |
+| yokomenuchi | 14 of 22 |
 | ushiro_katatedori | 6 of 14 |
-| chudan_tsuki | 7 of 17 |
 | katadori_menuchi | 3 of 9 |
-| ushiro_ryokatadori | 0 of 8 |
+| chudan_tsuki | 5 of 17 |
+| ushiro_ryokatadori | 1 of 8 |
 
-106 of 160 (2027-01-01). It was 102 of 159 before the captures took account of who is the taller (`docs/video-capture.md`); then the closest film alone had 89 and the
+113 of 172 (2027-01-01). It was 102 of 159 before the captures took account of who is the taller (`docs/video-capture.md`); then the closest film alone had 89 and the
 traits alone 94. They are wrong about different films, so together they are better, and for both teachers. Morotedori and ryotedori were never right while there was one teacher or a few short clips of them to go by; more films, and
 clips that go on for a second after the touch, did that.
 
-**How sure**: the two ways agree on 90 of 160, 75 rightly. With a clear lead besides (27) the plain name is given, rightly each time; the other 63 are "probably ...",
-48 rightly. The limit for a clear lead was chosen on these same films.
+**How sure**: the two ways agree on 96 of 172, 80 rightly. With a clear lead besides (23) the plain name is given, rightly each time; the other 73 are "probably ...",
+57 rightly. The limit for a clear lead was chosen on these same films.
 
 Attacks from behind are the weak side: Uke takes the wrist in front and is behind only later, or comes from behind to begin with, and no two films do it alike.
 Punches are taken for grips, since Tori's hand meets the fist.
@@ -79,8 +81,10 @@ What to expect of films not seen before is less than the table says:
 - 32 clips captured after the comparison was fixed: 21 nearest right.
 - 12 more (four morotedori, and eight of ushiro_ryokatadori, which had never been filmed): 2 nearest right, none of the eight, and of the four given a
   "probably" two were wrong. The rule for front and behind was made after seeing that.
+- 12 more of ryotedori (Tsuzukiwaza 4, each a technique), the first after the two ways were added up: the attack nearest right for 7, the technique for 5, and
+  among the first three for 11. None of the 12 attacks or techniques got a plain name that was wrong but one, a zenponage called kirikaeshi.
 - 13 more of punches and kicks (Tsuzukiwaza 9): none of six punches, five of seven kicks, an attack never filmed before (the other teacher's films were enough).
-  Adding the two ways up was decided after seeing these, so it has had no fair test itself.
+  Adding the two ways up was decided after seeing these.
 
 Tried without gain: comparing longer after the touch; the traits of Uke's hands and feet alone; taking which way each faces from shoulders and hips instead of knees (a steadier direction, but 68 to 74 right
 against 76, the more it counted the worse).
