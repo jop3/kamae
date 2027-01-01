@@ -271,6 +271,12 @@ def test_names():
     check(fix is not None and all(np.allclose(b, right[i, k]) for k in (0, 1) for i, b in fix[1 + k].items()) and max(fix[1]) > 20,
           "and are followed again by their own")
     check(names.put_right(drawn(right), right, seen, sure) is None, "nobody else's names are touched")
+    dets = [[np.r_[b, 0.9] for b in right[i]] for i in range(n)]
+    both = right.copy()
+    both[22:, 0] = right[22:, 1]
+    left = names.left_out(dets, both, seen, drawn(both), (140, 100))
+    check([i for i, _ in left] == list(range(22, n)) and np.allclose(left[0][1], right[22, 0]), "both names on one body: the one left without is found")
+    check(not names.left_out(dets, right, seen, drawn(right), (140, 100)), "and nobody is missed when both have their own")
 
 
 def test_rounds():
@@ -343,6 +349,28 @@ def test_kneeling():
     got, h = solve.level(np.array(on), np.array([]), shins)
     off = np.degrees(np.arccos(np.clip(got @ up, -1, 1)))
     check(len(shins) > 100 and off < 5 and abs(h - 1.4) < 0.4, "kneeling people level the mat (%.1f deg, %.2f m)" % (off, h))
+
+
+def test_best_tilt():
+    """Two people on their knees, seen from 30 degrees above, by a guess that says 5."""
+    rng = np.random.default_rng(3)
+    T, f, c = 12, 900.0, np.array([320.0, 240.0])
+    S = Rot.from_euler("x", 30, degrees=True).as_matrix()          # a level camera's axes (y down) -> this one's
+    people, feet = [], []
+    for at, far in ((-0.8, 5.5), (0.7, 7.0)):
+        body = np.zeros((127, 3))
+        body[:, 0], body[:, 2] = rng.uniform(-0.25, 0.25, 127), rng.uniform(-0.3, 0.3, 127)
+        body[:, 1] = -rng.uniform(0.1, 1.0, 127)
+        body[[4, 20, 8, 24], 1] = -0.05
+        cam0 = np.repeat((body @ S.T)[None], T, 0)
+        t0 = np.array([[at, 3.0, far]] * T) @ S.T       # the mat is 3 m under the camera
+        p = cam0 + t0[:, None]
+        people.append({"cam0": cam0, "t0": t0, "height": 1.7, "seen": p[..., :2] / p[..., 2:] * f + c})
+        feet += list(p[:, [4, 20]].reshape(-1, 3))
+    args = (people, np.array(feet), [], 5.0, np.tile(np.eye(3), (T, 1, 1)), np.full(T, f), c, np.ones((T, 2)), 1.5, 10.0)
+    got = solve.best_tilt(*args)
+    check(abs(got - 30) <= 10, "a mat guessed level is tilted as the picture needs (%.0f deg, 30 is right)" % got)
+    check(solve.best_tilt(*args[:3], 29.0, *args[4:]) == 29.0, "a guess that fits is left alone")
 
 
 def test_links():

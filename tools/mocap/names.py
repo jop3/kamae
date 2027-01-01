@@ -9,6 +9,7 @@ LOWER = 0.12        # of a standing person's height: this much lower than the ot
 DOWN = 0.75         # ... and no taller than this, is down on the mat
 LEFT = 0.3          # an exchange this plain in what was followed again: the frame was not the right one
 JUMP = -0.5         # an exchange leaves at least this much (0: both ways go on as well; -2: everybody goes on only as themselves)
+SAME = 0.6          # two boxes that share this much of the smaller are perhaps round one body
 
 
 def iou(a, b):
@@ -63,3 +64,29 @@ def put_right(on, boxes, seen, sure, at=None):
     for i in {after[0], after[len(after) // 2], after[-1]}:
         keys[0][int(i)], keys[1][int(i)] = boxes[i, 1].copy(), boxes[i, 0].copy()
     return t, *keys
+
+
+def left_out(dets, boxes, seen, on, size):
+    """[(frame, box)]: where somebody plain to see has no name, while the two names are on one body or one of them is
+    only guessed at. dets: per frame [[x0, y0, x1, y1, score], ...]; on [n, 2, h, w]: the outlines of a picture of this size."""
+    out = []
+    tall = np.median(boxes[:, :, 3] - boxes[:, :, 1])
+    for i, found in enumerate(dets):
+        a, b = on[i]
+        x = max(0, min(boxes[i, :, 2]) - max(boxes[i, :, 0])) * max(0, min(boxes[i, :, 3]) - max(boxes[i, :, 1]))
+        one = x / max(((boxes[i, :, 2] - boxes[i, :, 0]) * (boxes[i, :, 3] - boxes[i, :, 1])).min(), 1) > SAME
+        if seen[i].all() and not one:
+            continue
+        h, w = a.shape
+        for d in found:
+            if d[4] < 0.6 or not 0.5 * tall < d[3] - d[1] < 1.5 * tall:
+                continue
+            mid, near = (d[0] + d[2]) / 2, 0.6 * tall       # by the two, not one who looks on
+            if not boxes[i, :, 0].min() - near < mid < boxes[i, :, 2].max() + near:
+                continue
+            q = [0.75 * d[0] + 0.25 * d[2], 0.9 * d[1] + 0.1 * d[3], 0.25 * d[0] + 0.75 * d[2], 0.3 * d[1] + 0.7 * d[3]]
+            q = (np.array(q) * [w / size[0], h / size[1], w / size[0], h / size[1]]).astype(int)
+            if (a | b)[q[1]:q[3] + 1, q[0]:q[2] + 1].mean() < 0.25:
+                out.append((i, d[:4]))
+                break
+    return out

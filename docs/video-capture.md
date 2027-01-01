@@ -37,6 +37,8 @@ They are not part of this repository:
    Two in white who pass in front of one another can come out with each other's names. If that leaves Tori on the mat at the end and Uke up, it is noticed
    and they are followed again (`names.py`); an exchange in a clip that stops before the fall is not, so look at who is who after they pass. Giving any `at` turns this off,
    as a technique where Tori really ends on the mat (kaeshi) needs.
+   Both names can also end on one body. Then somebody beside them has none, which is noticed and printed with the `at` line that puts it right
+   (once in a while it is only a bystander).
 3. `python3 tools/capture.py captures/recipes/<slug>.json`. About 6 s per person and frame on four CPU cores, and
    twice more for the frames that need a second look (a 5 s clip at 12.5 fps: half an hour with step 2); with a GPU build of
    ONNX Runtime a small part of that. It can be stopped and goes on where it was.
@@ -100,7 +102,7 @@ movements that are known; `tests/test_capture.gd` holds the tool to the file, bo
   agreed already), and within 41 cm for nine of ten (60).
   The lens is guessed unless `focal` is given.
 - **Techniques on the knees are placed less surely.** Standing people say which way is up; kneeling ones hardly do,
-  so the camera's tilt is then a guess. If the figures float, sink or drift apart in depth, give `tilt`.
+  so the camera's tilt is then a guess, put right only when the figures come plainly off their pictures. If the figures float, sink or drift apart in depth, give `tilt`.
 - **What nobody can see is a guess**, a likely one: the solve says when a person was hidden, and for how many frames.
 - **Hands are near, fingers are not exact.** A hand that is free and large in the picture is turned the right way, open or closed as it was.
   Against another hand reader (MediaPipe, itself no truth) the fingertips of the finished figure are typically off by a quarter of a hand's

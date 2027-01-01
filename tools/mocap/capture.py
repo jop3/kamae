@@ -188,6 +188,12 @@ def main():
                 print("around %.2f s it is not sure who is who: look, and say where they are (\"at\")" % times[namesmod.exchange(who.low > 0)[0]], flush=True)
         if namesmod.wrong_way(who.boxes, who.seen):
             print("TORI IS ON THE MAT AT THE END and Uke is not: if they are the wrong way round, swap them in \"people\", or say where one is after they pass (\"at\")", flush=True)
+    if m == 2:
+        alone = namesmod.left_out(dets, who.boxes, who.seen, who.low > 0, (w, h))
+        if len(alone) > 1:
+            print("SOMEBODY HAS NO NAME while the two are on one body, or one is only guessed at. If it is Tori (or Uke), say so in the recipe (one is enough):", flush=True)
+            for i, b in alone[:6]:
+                print('  "at": ["%.2f tori %s"]' % (times[i], ",".join("%.0f" % v for v in b)), flush=True)
     if known is None:
         np.savez_compressed(kept, clip=os.path.basename(a.clip), times=times, asked=asked, **{x: getattr(who, x) for x in People.KEEP})
     boxes, seen = who.boxes, who.seen

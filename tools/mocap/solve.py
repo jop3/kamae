@@ -46,6 +46,7 @@ def rotmean(q, w=None):
 
 LINK = 15.0      # how hard a grip pulls two bodies together along the line of sight
 HAND = ("Hand", "Thumb", "Index", "Middle", "Ring", "Little")
+OFF = 0.06       # of a person's height: figures this far off their pictures stand on a mat that is tilted wrong
 
 
 def smooth_quats(q, cutoff, fps, weight=None):
@@ -183,6 +184,36 @@ def level(feet, upright, flat=(), tilt=None):
         x[0] = np.radians(tilt)
         x[2] = -np.median(feet @ up(x))
     return up(x), x[2]
+
+
+def best_tilt(people, feet, flat, guess, Rc, focal, c, w, h, fps, step=5):
+    """Degrees the camera looks down in a clip where nobody stands: the guess, unless the figures, put on a mat
+    tilted so, come plainly off their pictures. Then the tilt nearest to it that lays them over as well as any does, or nearly.
+    (Steeper than that often fits as well: the picture alone cannot tell, so no farther than needed.)"""
+    obs = np.stack([q["seen"][:, SEEN] for q in people])
+    size = np.array([q["height"] for q in people])[:, None] * focal / np.array([q["t0"][:, 2] for q in people]).clip(0.5)
+
+    def off(tilt):
+        up, high = level(feet, np.array([]), flat, tilt)
+        fwd = np.array([0, 0, 1.0]); fwd -= up * (fwd @ up); fwd /= np.linalg.norm(fwd)
+        S = np.stack([np.cross(up, -fwd), up, -fwd])
+        cam_R = np.einsum("tij,kj->tik", Rc, S)
+        pts = np.stack([q["cam0"] @ S.T for q in people])
+        rel, low = pts[:, :, SEEN], pts[:, :, 1:, 1].min(2) - 0.04
+        sole = 0.5 * (pts[:, :, [4, 20]] + pts[:, :, [8, 24]]) - [0, 0.06, 0]
+        start = np.stack([q["t0"] @ S.T for q in people]) + [0, high, 0]
+        X, _ = place(rel, obs, cam_R, focal, c, low, sole, start, w, high, fps, [])
+        Q = np.einsum("tij,mtkj->mtki", cam_R, rel + X[:, :, None] - [0, high, 0])
+        e = np.linalg.norm(Q[..., :2] / Q[..., 2:].clip(0.3) * focal[None, :, None, None] + c - obs, axis=-1).mean(2) / size
+        return float(np.average(e, weights=w.T + 1e-6))
+    own = off(guess)
+    if own < OFF:
+        return guess
+    tilts = [t for t in np.arange(-10, 46, step) if abs(t - guess) > step / 2]
+    errs = [off(t) for t in tilts]
+    if min(errs) > 0.5 * own:
+        return guess
+    return min((abs(t - guess), t) for t, e in zip(tilts, errs) if e < 1.4 * min(errs))[1]
 
 
 def place(rel, obs, cam_R, focal, c, low, sole, start, w, h, fps, links):
@@ -391,6 +422,12 @@ def main():
         print("nobody stands in this clip: the camera is taken to be level")
         feet = [q["cam0"][t][1:][np.argmax(q["cam0"][t][1:, 1])] + q["t0"][t] for q in people for t in range(n)]
     up, h = level(np.array(feet), np.array(upright), flat, a.tilt)
+    if a.tilt is None and not upright:
+        guess = np.degrees(np.arctan2(-up[2], -up[1]))
+        tilt = best_tilt(people, np.array(feet), flat, guess, Rc, d["focal"], c, w, h, fps)
+        if tilt != guess:
+            print("with the mat tilted %.0f deg they come off their pictures: %.0f deg" % (guess, tilt))
+            up, h = level(np.array(feet), np.array(upright), flat, tilt)
     fwd = np.array([0, 0, 1.0]); fwd -= up * (fwd @ up); fwd /= np.linalg.norm(fwd)
     # World axes: y up, the camera looking along -z, x to its right: rows are the world's axes seen
     # from the first camera.
