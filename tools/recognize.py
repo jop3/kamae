@@ -37,6 +37,7 @@ TECHNIQUES = ["ikkyo", "nikyo", "sankyo", "yonkyo", "gokyo", "iriminage", "koteg
 # it was measured on films and holds for them alone, our scripts being far from everything.
 KNOWN = 0.25
 TECHNIQUE = (0.5, 0.85)
+LIKELY = 0.9  # of the way to the second at most, for a filmed technique to be "probably" something
 LEAD = 1.5  # of an attack by both ways over the second, to be named without "probably"; measured on films too
 
 
@@ -293,6 +294,14 @@ def verdict(ranked, limit=(0, 0), known=KNOWN):
     return name if d < known or clear else None
 
 
+def technique_named(ranked):
+    """What to say of a filmed technique: the name, the name with "probably" or None."""
+    name = verdict(ranked, TECHNIQUE)
+    if name or len(ranked) < 2:
+        return name
+    return "probably " + ranked[0][0] if ranked[0][1] <= LIKELY * ranked[1][1] else None
+
+
 def done(P):
     """What is done, without the attack it answers, which would else outweigh it."""
     return P[len(P) // 3:]
@@ -321,13 +330,13 @@ def test():
     lib = library()
     of = {x[0]: film(x[0]) for x in lib}
     moves = [x for x in lib if x[2] and len(x[3]) > 3]
-    count = {"named right": 0, "named wrong": 0, "not known": 0, "right name among the first three": 0}
+    count = {"named right": 0, "named wrong": 0, "probably right": 0, "probably wrong": 0, "not known": 0, "right name among the first three": 0}
     for slug, a, t, P in moves:
         att, tech, _ = recognize(P, [x for x in lib if of[x[0]] != of[slug]])
         others = any(x[2] == t and of[x[0]] != of[slug] for x in moves)
-        v = verdict(tech, TECHNIQUE if slug.startswith("film ") else (0, 0))
+        v = technique_named(tech) if slug.startswith("film ") else verdict(tech)
         if others:
-            count["not known" if v is None else "named right" if v == t else "named wrong"] += 1
+            count["not known" if v is None else ("probably " if v.startswith("probably") else "named ") + ("right" if tech[0][0] == t else "wrong")] += 1
             count["right name among the first three"] += t in [k for k, _ in tech[:3]]
         print("%-32s %-22s %-14s %s%s" % (slug, a + " (filmed)" if slug.startswith("film ") else att[0][0] + ("" if att[0][0] == a or not a else " (WRONG)"), v or "not known", show(tech), "" if others else "   (the only one of its kind)"))
     summary = ", ".join("%s %d" % x for x in count.items()) + " of %d" % sum(any(x[2] == y[2] and of[x[0]] != of[y[0]] for x in moves) for y in moves)
@@ -374,8 +383,8 @@ def main():
             maybe = attack_named(att, agreed)
         print("%s   (0 is the same movement; without a clear lead over the second it is only the least unlike)" % m.get("name", slug))
         for what, r in (("attack", att), ("technique", tech), ("most like", like)):
-            limits = (TECHNIQUE,) if what == "technique" and c.endswith(".json") else ()
-            name = "" if what == "most like" else (maybe if what == "attack" and filmed else verdict(r, *limits)) or "not known"
+            name = "" if what == "most like" else (maybe if what == "attack" and filmed else technique_named(r) if what == "technique"
+                                                   and c.endswith(".json") else verdict(r)) or "not known"
             print("  %-10s %-26s %s" % (what, name, show(r)))
 
 

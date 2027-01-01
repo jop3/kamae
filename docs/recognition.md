@@ -11,7 +11,7 @@ other's, and how high over the mat; near distances count most, since a grip is w
 place, the direction, left or right side, height and pace fall out (`tests/test_mocap.py` checks that they do). The attack is known by its first touch, from films of attacks (below), or for a script the moment in the first half most like
 one of `data/attacks.json`; the technique is the rest, run beside each known one at the pace that suits best. The number is a
 distance: 0 is the same movement. A name is given below 0.25, and for films also when one name has a clear lead: it is fairly near (0.5)
-and at most 0.85 of the way to the second. An attack is looked at in two ways, and its number is how far it is behind the likest: when the two ways agree it is
+and at most 0.85 of the way to the second; with at most 0.9 of the way it is "probably" that. An attack is looked at in two ways, and its number is how far it is behind the likest: when the two ways agree it is
 named, with "probably" unless the lead is clear (1.5). Otherwise the answer is "not known", and the list says what it is least unlike.
 
 ## How good it is (2027-01-01): a name when it is clear, else the first three
@@ -34,7 +34,10 @@ Two series: seven techniques against katatedori by three pairs (`captures/recipe
   rounds (two more of shihonage since) the 17 with the clearest lead are all right, while by distance the first wrong one is the ninth. With the limits above 10 of 37 are
   named, all rightly. With a round's own name taken out of the library, so that it is something never seen, 3 of 37 are still named, wrongly of course. The limits
   were chosen on these same rounds, so expect a little worse.
-- Learning what tells the names apart (a linear discriminant over the same distances) was worse for techniques, 21 to 24 of 37 against 29.
+- Learning what tells the names apart (a linear discriminant over the same distances) was worse for techniques, 21 to 24 of 37 against 29. Adding it to the
+  nearest film, which helps with attacks, does not help here either: 28 to 36 of 49 against 34, by how it is done.
+- "Probably" came later, with 49 filmed rounds: the nearest name is right for 34, and for 21 of the 24 with at most 0.9 of the way to the second. **It cannot tell
+  a technique it has never seen**: with the right name taken out of the library, 15 of the 49 still get a name, 2 of them without the "probably".
 - The attack was found in 2 of 14 with the catalogue, one still pose for each attack: Uke reaching for a wrist passes through something like a punch.
 
 ### Attacks, from films of them

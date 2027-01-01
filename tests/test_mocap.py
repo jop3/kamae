@@ -113,6 +113,8 @@ def test_recognize():
     rng = np.random.default_rng(6)
     check(recognize.verdict([("a", 0.45), ("b", 0.46)], recognize.TECHNIQUE) is None and recognize.verdict([("a", 0.45), ("b", 0.60)], recognize.TECHNIQUE) == "a",
           "fairly near is a name only when nothing else is as near")
+    check([recognize.technique_named([("a", 0.60), ("b", x)]) for x in (0.72, 0.64)] + [recognize.technique_named([("a", 0.45), ("b", 0.60)])] == ["probably a", None, "a"],
+          "or probably, if it is far off or the lead is smaller")
     check(recognize.verdict(recognize.recognize(P[rng.permutation(len(P))] + rng.normal(0, 0.3, P.shape), lib)[1], recognize.TECHNIQUE) is None, "and what is no technique is not named")
 
 
