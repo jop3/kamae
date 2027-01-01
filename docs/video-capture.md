@@ -54,6 +54,7 @@ Each round guesses how far down the camera looks, and prints it; the guesses dif
 `"film_tilt": 5` and run `--solve` again. A round takes it unless its own picture comes out plainly worse with it (a quarter farther off), as where the camera was really
 tilted: 16 of 152 rounds. Over those 152 the figures lie as close to their pictures as with their own guesses, and the rounds of a film stand on the same mat.
 What the picture fits best is no better guide: taken alone it drove the rounds of a film further apart. `"tilt"` instead is never questioned.
+A film cut together from several cameras has several tilts: take the middle one for each camera's rounds, if you can tell them apart.
 
 ### How tall they are
 
