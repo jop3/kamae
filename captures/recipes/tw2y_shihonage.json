@@ -4,6 +4,7 @@
  "clip": "tw2y.mp4",
  "start": 71.2, "end": 75.0, "fps": 10,
  "people": [[490, 130], [175, 140]],
+ "at": ["71.20 uke 34,48,280,352"],
  "film_tilt": 6,
  "uke_hakama": true,
  "by": "teacher 1",
