@@ -111,7 +111,9 @@ def test_recognize():
     check(like[0][0] == "yokomenuchi_shihonage" and like[0][1] < 0.12 and recognize.verdict(att) == "yokomenuchi" and recognize.verdict(tech) == "shihonage",
           "a known movement is known from another side, mirrored, taller and slower (%.2f; the next %.2f)" % (like[0][1], like[1][1]))
     rng = np.random.default_rng(6)
-    check(recognize.verdict(recognize.recognize(P[rng.permutation(len(P))] + rng.normal(0, 0.3, P.shape), lib)[1]) is None, "and what is no technique is not named")
+    check(recognize.verdict([("a", 0.45), ("b", 0.46)], recognize.TECHNIQUE) is None and recognize.verdict([("a", 0.45), ("b", 0.60)], recognize.TECHNIQUE) == "a",
+          "fairly near is a name only when nothing else is as near")
+    check(recognize.verdict(recognize.recognize(P[rng.permutation(len(P))] + rng.normal(0, 0.3, P.shape), lib)[1], recognize.TECHNIQUE) is None, "and what is no technique is not named")
 
 
 def test_reach():
@@ -293,7 +295,7 @@ def test_attack_by_films():
         P = lib[s][1]
         Q = recognize.mirrored(P[np.minimum(np.arange(0, len(P), 0.8).astype(int), len(P) - 1)]) @ turn * 0.93 + [1, 0, 2]
         r = recognize.attack_by_films(recognize.onset(Q), films)
-        check(r[0][0] == a and recognize.verdict(r, recognize.FILMED) == a, "%s known from a film of it (%s)" % (a, recognize.show(r)))
+        check(r[0][0] == a and recognize.verdict(r, recognize.ATTACK, 0) == a, "%s known from a film of it (%s)" % (a, recognize.show(r)))
 
 
 def test_smooth():

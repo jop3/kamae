@@ -10,9 +10,10 @@ not from its picture. What is compared is how far each one's hands, feet, elbows
 other's, and how high over the mat; near distances count most, since a grip is what tells most techniques apart. The camera's
 place, the direction, left or right side, height and pace fall out (`tests/test_mocap.py` checks that they do). The attack is known by its first touch, from films of attacks (below), or for a script the moment in the first half most like
 one of `data/attacks.json`; the technique is the rest, run beside each known one at the pace that suits best. The number is a
-distance: 0 is the same movement, and past 0.25 the answer is "not known".
+distance: 0 is the same movement. A name is given below 0.25, and for films also when one name has a clear lead: it is fairly near (0.5; an attack
+0.45) and at most 0.85 (an attack 0.77) of the way to the second. Otherwise the answer is "not known", and the list says what it is least unlike.
 
-## How good it is (2027-01-01): kinds, not yet names
+## How good it is (2027-01-01): a name when it is clear, else the first three
 
 Two series: seven techniques against katatedori by three pairs (`captures/recipes/tw1a_*`, `tw1b_*`, `tw1w_*`), and six against shomenuchi by two teachers
 (`tw7y_*`, `tw7w_*`). Each round is named by everything but its own people's rounds, whatever the attack.
@@ -28,7 +29,11 @@ Two series: seven techniques against katatedori by three pairs (`captures/recipe
   (`tools/mocap/names.py`), and it is the first thing to check when a round is unlike all others of its name.
 - Four of the names were first given wrongly, and kokyunage then failed: **the first three techniques of this series are done in turn, then again on the
   other side**, while the rest have their two sides after each other. Never name by order without comparing the same round in two films.
-- Every distance between films is 0.4 to 0.8, so all are "not known". The limit of 0.25 fits our own scripts, not films.
+- **The lead over the second says whether the name can be trusted, the distance hardly does** (films are all 0.3 to 0.8 from each other). Of 37 filmed
+  rounds (two more of shihonage since) the 17 with the clearest lead are all right, while by distance the first wrong one is the ninth. With the limits above 10 of 37 are
+  named, all rightly. With a round's own name taken out of the library, so that it is something never seen, 3 of 37 are still named, wrongly of course. The limits
+  were chosen on these same rounds, so expect a little worse.
+- Learning what tells the names apart (a linear discriminant over the same distances) was worse for techniques, 21 to 24 of 37 against 29.
 - The attack was found in 2 of 14 with the catalogue, one still pose for each attack: Uke reaching for a wrist passes through something like a punch.
 
 ### Attacks, from films of them
@@ -39,17 +44,20 @@ the same stretch of every filmed attack (`attack_by_films`). Seven attacks, each
 | Attack | Nearest is right |
 |---|---|
 | katatedori | 21 of 23 |
-| yokomenuchi | 3 of 5 |
 | shomenuchi | 13 of 16 |
-| ryokatadori | 10 of 11 |
+| ryokatadori | 9 of 11 |
 | chudan_tsuki | 5 of 11 |
 | katadori_menuchi | 3 of 9 |
+| ushiro_katatedori | 3 of 7 |
+| yokomenuchi | 3 of 12 |
+| morotedori | 0 of 8 |
 | ryotedori | 0 of 4 |
 
-The settings were fixed after the first ten clips that are not katatedori. Of the 14 that came next 7 were right, and of the 19 after those (ryokatadori, chudan_tsuki, katadori_menuchi;
-by then with more examples of each) 13; one in seven would be chance. Nearer than 0.35 the name is given: 37 right, 9 wrong (39 and 5 before the
-depth was put right, which helped the techniques and not the attacks: 57 of 78 became 55 of 79, and shomenuchi was 15 of 16). The mistakes are mostly katatedori, which has twice
-the examples of any other. Script motions are still named by the catalogue.
+57 of 101. With seven attacks it was 55 of 79; of the last 22 clips (morotedori, ushiro_katatedori, and yokomenuchi by another pair), seen after the
+method was fixed, only 3 are right. Most mistakes are grips taken for another grip, often katatedori, which has the most examples.
+Of the 101, 20 have a clear lead and are named, 19 of them rightly; the old limit, a distance of 0.35, named 52 and got 16 wrong.
+
+Script motions are still named by the catalogue.
 
 Before that, on our own scripts:
 

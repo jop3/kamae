@@ -32,8 +32,11 @@ LINKS_AT_170 = 1.292  # metres of them in our figure
 # The names a technique's script goes by, the longest first; what is done, apart from what it answers.
 TECHNIQUES = ["ikkyo", "nikyo", "sankyo", "yonkyo", "gokyo", "iriminage", "kotegaeshi", "shihonage", "kaitennage", "tenchinage",
               "kokyunage", "kokyudosa", "koshinage", "udekimenage", "jujigarami", "aikiotoshi", "sumiotoshi", "zenponage", "kirikaeshi"]
-FILMED = 0.35        # farther than this from every filmed attack, an attack is not known
-KNOWN = 0.25         # farther than this from everything, a movement is not known
+# A name is given when a movement is as good as the same as one known by it, or when it is fairly near one and clearly
+# nearer than to anything of another name: (so near, and so much of the way to the second). The second tells far more than the first;
+# it was measured on films and holds for them alone, our scripts being far from everything.
+KNOWN = 0.25
+TECHNIQUE, ATTACK = (0.5, 0.85), (0.45, 0.77)
 
 
 def joints(x, k, b, offsets, scales, moving, names, rig):
@@ -207,9 +210,13 @@ def rank(scores):
     return sorted(scores.items(), key=lambda x: x[1])
 
 
-def verdict(ranked, near=KNOWN):
-    """The name, if one is near enough to be believed; None otherwise."""
-    return ranked[0][0] if ranked and ranked[0][1] < near else None
+def verdict(ranked, limit=(0, 0), known=KNOWN):
+    """The name, if it can be believed; None otherwise."""
+    if not ranked:
+        return None
+    name, d = ranked[0]
+    clear = len(ranked) > 1 and d < limit[0] and d < limit[1] * ranked[1][1]
+    return name if d < known or clear else None
 
 
 def done(P):
@@ -244,7 +251,7 @@ def test():
     for slug, a, t, P in moves:
         att, tech, _ = recognize(P, [x for x in lib if of[x[0]] != of[slug]])
         others = any(x[2] == t and of[x[0]] != of[slug] for x in moves)
-        v = verdict(tech)
+        v = verdict(tech, TECHNIQUE if slug.startswith("film ") else (0, 0))
         if others:
             count["not known" if v is None else "named right" if v == t else "named wrong"] += 1
             count["right name among the first three"] += t in [k for k, _ in tech[:3]]
@@ -257,13 +264,13 @@ def test():
             att = attack_by_films(P, rest)
             n = right.setdefault(a, [0, 0])
             n[0] += att[0][0] == a; n[1] += 1
-            if verdict(att, FILMED):
+            if verdict(att, ATTACK, 0):
                 sure[att[0][0] != a] += 1
             print("attack  %-24s %-18s %s%s" % (slug, a, "" if att[0][0] == a else "WRONG ", show(att)))
     print(summary)
     if right:
         print("attacks by films of others, nearest right:", ", ".join("%s %d of %d" % (a, *n) for a, n in right.items()))
-        print("attacks near enough to be named: %d right, %d wrong" % tuple(sure))
+        print("attacks clear enough to be named: %d right, %d wrong, of %d" % (*sure, sum(n for _, n in right.values())))
 
 
 def show(ranked):
@@ -283,11 +290,12 @@ def main():
         P, m = load(c)
         att, tech, like = recognize(P, library(without=("film " + slug,)))
         films = attacks_filmed(without=("film " + slug,)) if c.endswith(".json") else []
-        if len({x[1] for x in films}) > 2:      # a film is better known by films than by the catalogue's still poses
+        filmed = len({x[1] for x in films}) > 2
+        if filmed:      # a film is better known by films than by the catalogue's still poses
             att = attack_by_films(onset(P), films)
-        print("%s   (0 is the same movement; past %.2f, for an attack known from films %.2f, it is only the least unlike)" % (m.get("name", slug), KNOWN, FILMED))
+        print("%s   (0 is the same movement; without a clear lead over the second it is only the least unlike)" % m.get("name", slug))
         for what, r in (("attack", att), ("technique", tech), ("most like", like)):
-            print("  %-10s %-14s %s" % (what, "" if what == "most like" else verdict(r, FILMED if what == "attack" and films else KNOWN) or "not known", show(r)))
+            print("  %-10s %-14s %s" % (what, "" if what == "most like" else verdict(r, *(ATTACK, 0) if what == "attack" and filmed else (TECHNIQUE,) if what == "technique" and c.endswith(".json") else ()) or "not known", show(r)))
 
 
 if __name__ == "__main__":
