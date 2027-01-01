@@ -7,6 +7,7 @@ import numpy as np
 
 LOWER = 0.12        # of a standing person's height: this much lower than the other, who may kneel, ...
 DOWN = 0.75         # ... and no taller than this, is down on the mat
+LEFT = 0.3          # an exchange this plain in what was followed again: the frame was not the right one
 JUMP = -0.5         # an exchange leaves at least this much (0: both ways go on as well; -2: everybody goes on only as themselves)
 
 
@@ -44,11 +45,12 @@ def clear(on, boxes, seen, sure):
     return seen.all(1) & (sure > 0.8).all(1) & (size > 0.6 * usual).all(1) & apart
 
 
-def put_right(on, boxes, seen, sure):
-    """(frame, {tori's boxes by frame}, {uke's}) to follow the two by again, or None if nothing is wrong or it cannot be told where."""
+def put_right(on, boxes, seen, sure, at=None):
+    """(frame, {tori's boxes by frame}, {uke's}) to follow the two by again, or None if nothing is wrong or it cannot be told where.
+    at: the frame, if it is known."""
     if not wrong_way(boxes, seen):
         return None
-    t, fits = exchange(on)
+    t, fits = (at, 0.0) if at is not None else exchange(on)
     plain = np.nonzero(clear(on, boxes, seen, sure))[0]
     before, after = [i for i in plain if 0 < i < t], [i for i in plain if i > t]
     if fits < JUMP or not after:

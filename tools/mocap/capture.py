@@ -173,8 +173,19 @@ def main():
         fix = namesmod.put_right(who.low > 0, who.boxes, who.seen, who.sure)
         if fix:
             print("Tori is the one on the mat at the end: the two got each other's names at %.2f s; following them again" % times[fix[0]], flush=True)
-            del who
-            who, known = People(shots, fps, dets, boxes, fix[1:], view, models.Outliner, detect, None, say=lambda x: print(x, flush=True)), None
+            follow = lambda keys: People(shots, fps, dets, boxes, keys, view, models.Outliner, detect, None, say=lambda x: print(x, flush=True))
+            first, who, known = who, follow(fix[1:]), None
+            # Followed right up to a wrong frame, the names change over where they really did: once more, from there.
+            t, left = namesmod.exchange(who.low > 0)
+            if left > namesmod.LEFT and t != fix[0]:
+                fix = namesmod.put_right(first.low > 0, first.boxes, first.seen, first.sure, t)
+                if fix:
+                    print("no, at %.2f s; once more" % times[t], flush=True)
+                    other = follow(fix[1:])
+                    if namesmod.exchange(other.low > 0)[1] < left and not namesmod.wrong_way(other.boxes, other.seen):
+                        who, left = other, namesmod.exchange(other.low > 0)[1]
+            if left > namesmod.LEFT:
+                print("around %.2f s it is not sure who is who: look, and say where they are (\"at\")" % times[namesmod.exchange(who.low > 0)[0]], flush=True)
         if namesmod.wrong_way(who.boxes, who.seen):
             print("TORI IS ON THE MAT AT THE END and Uke is not: if they are the wrong way round, swap them in \"people\", or say where one is after they pass (\"at\")", flush=True)
     if known is None:
