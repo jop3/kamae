@@ -200,6 +200,21 @@ def moment(P):
     return words(P)[np.clip(np.arange(c - 1, c + 6), 0, len(P) - 1)].ravel()
 
 
+def behind(P):
+    """Whether Tori's back is to Uke in the half second after the touch."""
+    c = touch(P)
+    return words(P)[c:c + 7, -2].mean() < 0
+
+
+# The same grip from the front and from behind. So alike otherwise that which side Uke is on has to settle it.
+SIDES = ("ryokatadori", "ushiro_ryokatadori")
+
+
+def sided(name, P):
+    """The attack as it is called from the side Uke is on."""
+    return SIDES[int(behind(P))] if name in SIDES else name
+
+
 class Traits:
     """What tells the attacks apart, learned from all films of them at once (a linear discriminant), where
     attack_by_films asks for the one film that is most alike. The two are as often right, but not wrong about the same films."""
@@ -217,15 +232,18 @@ class Traits:
         self.b = -0.5 * (V * self.W).sum(1)
 
     def name(self, P):
-        return self.names[int(np.argmax(np.max([(moment(Q) - self.mid) @ self.W.T + self.b for Q in (P, mirrored(P))], axis=0)))]
+        return sided(self.names[int(np.argmax(np.max([(moment(Q) - self.mid) @ self.W.T + self.b for Q in (P, mirrored(P))], axis=0)))], P)
 
 
 def attack_by_films(P, films):
-    """The attacks, the likest first, going by films of them. `P` is the attack alone: its onset()."""
-    ways, like = [words(Q) for Q in (P, mirrored(P))], {}
+    """The attacks, the likest first, going by films of them, from the whole movement."""
+    ways, like = [words(Q) for Q in (onset(P), onset(mirrored(P)))], {}
     for _, a, Q, *_ in films:
         W = words(Q)
         like[a] = min(like.get(a, 9), min(far(w, W) for w in ways))
+    if all(a in like for a in SIDES):
+        right = int(behind(P))
+        like[SIDES[right]], like[SIDES[1 - right]] = sorted(like[a] for a in SIDES)
     return rank(like)
 
 
@@ -290,10 +308,10 @@ def test():
         print("%-32s %-22s %-14s %s%s" % (slug, a + " (filmed)" if slug.startswith("film ") else att[0][0] + ("" if att[0][0] == a or not a else " (WRONG)"), v or "not known", show(tech), "" if others else "   (the only one of its kind)"))
     summary = ", ".join("%s %d" % x for x in count.items()) + " of %d" % sum(any(x[2] == y[2] and of[x[0]] != of[y[0]] for x in moves) for y in moves)
     films, right, sure, likely, traits = attacks_filmed(), {}, [0, 0], [0, 0], {}
-    for slug, a, P, _, _, whole in films:
+    for slug, a, _, _, _, whole in films:
         rest = [x for x in films if film(x[0]) != film(slug)]
         if a in [x[1] for x in rest]:
-            att = attack_by_films(P, rest)
+            att = attack_by_films(whole, rest)
             n = right.setdefault(a, [0, 0])
             n[0] += att[0][0] == a; n[1] += 1
             if verdict(att, ATTACK, 0):
@@ -330,7 +348,7 @@ def main():
         films = attacks_filmed(without=("film " + slug,)) if c.endswith(".json") else []
         filmed, maybe = len({x[1] for x in films}) > 2, None
         if filmed:      # a film is better known by films than by the catalogue's still poses
-            att = attack_by_films(onset(P), films)
+            att = attack_by_films(P, films)
             maybe = "probably " + att[0][0] if Traits(films).name(P) == att[0][0] else None
         print("%s   (0 is the same movement; without a clear lead over the second it is only the least unlike)" % m.get("name", slug))
         for what, r in (("attack", att), ("technique", tech), ("most like", like)):

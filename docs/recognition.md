@@ -39,28 +39,38 @@ Two series: seven techniques against katatedori by three pairs (`captures/recipe
 ### Attacks, from films of them
 
 So attacks are now learned from films: the movement from half a second before Uke's hand first touches Tori to a third of a second after, run beside
-the same stretch of every filmed attack (`attack_by_films`). Seven attacks, each by two teachers or more, a person's own rounds never used to name that person's:
+the same stretch of every filmed attack (`attack_by_films`). Ten attacks, each by two teachers or more, a person's own rounds never used to name that person's:
 
 | Attack | Nearest is right |
 |---|---|
 | katatedori | 23 of 27 |
-| shomenuchi | 11 of 15 |
+| shomenuchi | 11 of 16 |
 | ryotedori | 8 of 11 |
-| morotedori | 4 of 6 |
-| ryokatadori | 7 of 11 |
-| yokomenuchi | 11 of 20 |
+| ryokatadori | 8 of 11 |
+| morotedori | 6 of 10 |
+| yokomenuchi | 11 of 21 |
 | chudan_tsuki | 5 of 11 |
 | ushiro_katatedori | 3 of 7 |
+| ushiro_ryokatadori | 3 of 8 |
 | katadori_menuchi | 3 of 9 |
 
-75 of 117 (2027-01-01). The last 32 of them were captured after the method was fixed: 21 right. Morotedori and ryotedori were never right while there was
-one teacher or a few short clips of them to go by; more films, and clips that go on for a second after the touch, did that, not a better comparison.
-The clear-lead rule names 19 of the 117, 17 rightly.
+81 of 131 (2027-01-01). Morotedori and ryotedori were never right while there was one teacher or a few short clips of them to go by; more films, and
+clips that go on for a second after the touch, did that, not a better comparison. The clear-lead rule names 20, 17 rightly.
 
 **"Probably"**: a second way learns from all films at once what tells the attacks apart (`Traits`, a linear discriminant over the touch and half a second after it).
-Alone it is no better (76 of 117, and 21 of the same 32), but the two are wrong about different films. Where they agree the name is given as
-"probably ...": 73 of 117, 63 rightly (17 of 20 among the 32). Its settings came from the first 85 films; that the two should agree was thought of after seeing the 32 results, but has
-nothing in it to tune. Comparing longer after the touch did not help.
+Alone it is no better, but the two are wrong about different films. Where they agree the name is given as "probably ...": 76 of 131, 66 rightly.
+
+**From the front or from behind** (`SIDES`): ryokatadori and ushiro_ryokatadori are the same grip, and are now told apart by whether Tori's back is to Uke in the
+half second after the touch, whatever film is nearest. That took the two from 6 to 11 of 19.
+
+What to expect of films not seen before is less than the table says:
+
+- 32 clips captured after the comparison was fixed: 21 nearest right.
+- 12 more (four morotedori, and eight of ushiro_ryokatadori, which had never been filmed): 2 nearest right, none of the eight, and of the four given a
+  "probably" two were wrong. The rule for front and behind was made after seeing that, so it has had no fair test itself.
+
+Tried without gain: comparing longer after the touch; taking which way each faces from shoulders and hips instead of knees (a steadier direction, but 68 to 74 right
+against 76, the more it counted the worse).
 
 Script motions are still named by the catalogue.
 

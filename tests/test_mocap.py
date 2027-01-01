@@ -300,7 +300,7 @@ def test_attack_by_films():
     for s, a, _ in films:
         P = lib[s][1]
         Q = recognize.mirrored(P[np.minimum(np.arange(0, len(P), 0.8).astype(int), len(P) - 1)]) @ turn * 0.93 + [1, 0, 2]
-        r = recognize.attack_by_films(recognize.onset(Q), films)
+        r = recognize.attack_by_films(Q, films)
         check(r[0][0] == a and recognize.verdict(r, recognize.ATTACK, 0) == a, "%s known from a film of it (%s)" % (a, recognize.show(r)))
 
 
@@ -318,6 +318,24 @@ def test_traits():
     turn = np.array([[0, 0, 1.0], [0, 1, 0], [-1, 0, 0]])
     got = [traits.name(recognize.mirrored(lib[s][1]) @ turn.T * 1.05) for s in some]
     check(got == [lib[s][0] for s in some], "attacks known by what they have in common (%s)" % ", ".join(got))
+
+
+def test_sides():
+    """Both shoulders from the front and from behind are told apart by where Uke is, whatever the films are nearest to."""
+    P = {x[0]: x[3] for x in recognize.library()}["katatedori_ikkyo"]
+    c = recognize.touch(P)
+    P = np.repeat(P[c:c + 1], 12, 0)
+    P[:, 0] += [0.0, 0, 0] - P[:1, 0, :1] * [1, 0, 1]
+    P[:, 1] += -P[:1, 1, :1] * [1, 0, 1]
+    side = P[0, 0, recognize.KEYS.index("LeftLowerLeg")] - P[0, 0, recognize.KEYS.index("RightLowerLeg")]
+    ahead = np.cross(side, [0, 1.0, 0]) * [1, 0, 1]
+    ahead *= 0.6 / np.linalg.norm(ahead)
+    front, back = P.copy(), P.copy()
+    front[:, 1] += ahead; back[:, 1] -= ahead
+    check(not recognize.behind(front) and recognize.behind(back), "Uke before Tori is not behind them, and Uke behind is")
+    films = [("a", a, recognize.onset(Q)) for a, Q in (("ryokatadori", back), ("ushiro_ryokatadori", front))]
+    got = [recognize.attack_by_films(Q, films)[0][0] for Q in (front, back)]
+    check(got == ["ryokatadori", "ushiro_ryokatadori"], "both shoulders, from the front and from behind (%s)" % ", ".join(got))
 
 
 def test_smooth():
