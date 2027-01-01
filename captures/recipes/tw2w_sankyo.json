@@ -1,0 +1,12 @@
+{
+ "name": "Tsuzukiwaza 2: ushiro_katatedori sankyo, second teacher",
+ "source": "a private film, not for publication",
+ "clip": "tw2w.mp4",
+ "start": 49.2, "end": 52.4, "fps": 10,
+ "people": [[170, 210], [375, 215]],
+ "uke_hakama": true,
+ "by": "teacher 2",
+ "attack": "ushiro_katatedori", "technique": "sankyo",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye in two films; one side of two; thrown, not pinned"
+}

@@ -1,0 +1,13 @@
+{
+ "name": "Tsuzukiwaza 2: ushiro_katatedori shihonage, first teacher",
+ "source": "a private film, not for publication",
+ "clip": "tw2y.mp4",
+ "start": 71.2, "end": 75.0, "fps": 10,
+ "people": [[490, 130], [175, 140]],
+ "film_tilt": 6,
+ "uke_hakama": true,
+ "by": "teacher 1",
+ "attack": "ushiro_katatedori", "technique": "shihonage",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye in two films; one side of two"
+}
