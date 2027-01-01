@@ -267,7 +267,7 @@ def test_attack_by_films():
     for s, a, _ in films:
         P = lib[s][1]
         Q = recognize.mirrored(P[np.minimum(np.arange(0, len(P), 0.8).astype(int), len(P) - 1)]) @ turn * 0.93 + [1, 0, 2]
-        r = recognize.attack_by_films(Q, films)
+        r = recognize.attack_by_films(recognize.onset(Q), films)
         check(r[0][0] == a and recognize.verdict(r, recognize.FILMED) == a, "%s known from a film of it (%s)" % (a, recognize.show(r)))
 
 

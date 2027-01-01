@@ -186,8 +186,8 @@ def onset(P):
 
 
 def attack_by_films(P, films):
-    """The attacks, the likest first, going by films of them."""
-    ways, like = [words(onset(Q)) for Q in (P, mirrored(P))], {}
+    """The attacks, the likest first, going by films of them. `P` is the attack alone: its onset()."""
+    ways, like = [words(Q) for Q in (P, mirrored(P))], {}
     for _, a, Q in films:
         W = words(Q)
         like[a] = min(like.get(a, 9), min(far(w, W) for w in ways))
@@ -284,7 +284,7 @@ def main():
         att, tech, like = recognize(P, library(without=("film " + slug,)))
         films = attacks_filmed(without=("film " + slug,)) if c.endswith(".json") else []
         if len({x[1] for x in films}) > 2:      # a film is better known by films than by the catalogue's still poses
-            att = attack_by_films(P, films)
+            att = attack_by_films(onset(P), films)
         print("%s   (0 is the same movement; past %.2f, for an attack known from films %.2f, it is only the least unlike)" % (m.get("name", slug), KNOWN, FILMED))
         for what, r in (("attack", att), ("technique", tech), ("most like", like)):
             print("  %-10s %-14s %s" % (what, "" if what == "most like" else verdict(r, FILMED if what == "attack" and films else KNOWN) or "not known", show(r)))

@@ -32,16 +32,15 @@ the same stretch of every filmed attack (`attack_by_films`). Seven attacks, each
 
 | Attack | Nearest is right |
 |---|---|
-| katatedori | 14 of 14 |
+| katatedori | 21 of 21 |
 | yokomenuchi | 4 of 4 |
 | shomenuchi, ryokatadori | 3 of 4 each |
 | chudan_tsuki | 2 of 4 |
-| ryotedori | 1 of 4 |
-| katadori_menuchi | 0 of 4 |
+| ryotedori, katadori_menuchi | 0 of 4 each |
 
 The settings were fixed after ten of the 24 clips that are not katatedori; of the 14 that came after, 7 were right (one in seven would be chance). Nearer than 0.35 the name is
-given: 20 right, 2 wrong, but that limit was set on these same clips, and most of them are katatedori. The others have four examples each to its fourteen, so it
-wins too often; more clips of the others are the cure. Script motions are still named by the catalogue.
+given: 22 right, 2 wrong, but that limit was set on these same clips, and most of them are katatedori. The others have four examples each to its twenty-one, so it
+wins too often (the mean of the nearest two, three or four does no better than the nearest); more clips of the others are the cure. Script motions are still named by the catalogue.
 
 Before that, on our own scripts:
 
