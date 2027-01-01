@@ -4,6 +4,7 @@
  "clip": "tw3w.mp4",
  "start": 46.8, "end": 50.0, "fps": 10,
  "people": [[385, 210], [238, 215]],
+ "at": ["48.00 tori 291,187,342,306", "48.00 uke 321,190,386,316"],
  "film_tilt": -2,
  "uke_hakama": true,
  "by": "teacher 2",
