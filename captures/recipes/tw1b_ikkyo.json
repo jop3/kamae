@@ -8,6 +8,6 @@
  "uke_hakama": true,
  "by": "pair 1",
  "attack": "katatedori", "technique": "ikkyo",
- "hands": false,
+ "hands": true,
  "note": "named from the order of the techniques in the series; one side of two"
 }
