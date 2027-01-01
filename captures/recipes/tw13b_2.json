@@ -1,0 +1,12 @@
+{
+ "name": "morotedori, a second pair, 2",
+ "source": "a private film, not for publication",
+ "clip": "tw13b.mp4",
+ "start": 16.4, "end": 17.6, "fps": 10,
+ "people": [[299, 388], [663, 462]],
+ "uke_hakama": true,
+ "by": "pair 2",
+ "attack": "morotedori",
+ "hands": false,
+ "note": "only the attack; its name is the title of the series"
+}

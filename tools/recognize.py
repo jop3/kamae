@@ -248,7 +248,7 @@ def test():
         if others:
             count["not known" if v is None else "named right" if v == t else "named wrong"] += 1
             count["right name among the first three"] += t in [k for k, _ in tech[:3]]
-        print("%-32s %-22s %-14s %s%s" % (slug, att[0][0] + ("" if att[0][0] == a or not a else " (WRONG)"), v or "not known", show(tech), "" if others else "   (the only one of its kind)"))
+        print("%-32s %-22s %-14s %s%s" % (slug, a + " (filmed)" if slug.startswith("film ") else att[0][0] + ("" if att[0][0] == a or not a else " (WRONG)"), v or "not known", show(tech), "" if others else "   (the only one of its kind)"))
     summary = ", ".join("%s %d" % x for x in count.items()) + " of %d" % sum(any(x[2] == y[2] and of[x[0]] != of[y[0]] for x in moves) for y in moves)
     films, right, sure = attacks_filmed(), {}, [0, 0]
     for slug, a, P in films:

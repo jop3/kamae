@@ -1,0 +1,12 @@
+{
+ "name": "katatedori, a second pair, 2",
+ "source": "a private film, not for publication",
+ "clip": "tw11b.mp4",
+ "start": 20.3, "end": 21.5, "fps": 10,
+ "people": [[943, 432], [523, 473]],
+ "uke_hakama": true,
+ "by": "pair 2",
+ "attack": "katatedori",
+ "hands": false,
+ "note": "only the attack; its name is the title of the series"
+}
