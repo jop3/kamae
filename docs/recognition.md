@@ -17,8 +17,10 @@ distance: 0 is the same movement, and past 0.25 the answer is "not known".
 The first fair test: one series, seven techniques against katatedori, by three pairs (`captures/recipes/tw1a_*`, `tw1b_*`, `tw1w_*`), each round named by
 everything but its own people's rounds.
 
-- The name, each round compared only with the other two pairs' (22 rounds, seven techniques): the right one is nearest for 18. All 13 throws (kokyunage, kirikaeshi,
-  zenponage, kaitennage) are right; of the 9 pins, 5: ikkyo all three times, nikyo and yonkyo once each. The pins differ in the grip, and these were captured without the hands.
+- The name, each round compared only with the other two pairs' (23 rounds, seven techniques): the right one is nearest for 19. All 14 throws (kokyunage, kirikaeshi,
+  zenponage, kaitennage) are right; of the 9 pins, 5: ikkyo all three times, nikyo and yonkyo once each. The pins differ in the grip.
+  Reading the hands close up (the second pair's, 40 pixels long, the largest of the three) did not help: in the grips they are blurred or hidden, and fewer than
+  half could be read in ikkyo. Comparing only the end of the movement did not either (at best 5 of 9). It takes closer or sharper film.
 - With two pairs it was 8 of 11: a third film of the same series did more than any change to the comparison.
 - Two of the third pair's rounds were first wrong because Tori and Uke had got each other's names in the capture as one passed behind the other. That is now noticed
   (`tools/mocap/names.py`), and it is the first thing to check when a round is unlike all others of its name.
