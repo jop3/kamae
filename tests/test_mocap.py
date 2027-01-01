@@ -343,6 +343,33 @@ def test_kneeling():
     check(len(shins) > 100 and off < 5 and abs(h - 1.4) < 0.4, "kneeling people level the mat (%.1f deg, %.2f m)" % (off, h))
 
 
+def test_links():
+    """A hand held for most of a second, the bodies put two metres apart in depth: still a grip. One that only passes in front is not."""
+    T, fps = 20, 10.0
+    idx = {s + k: i for i, (s, k) in enumerate((s, k) for s in ("Left", "Right") for k in ("Hand", "LowerArm", "UpperArm"))}
+    size = np.full((2, T), 200.0)                # pixels; the one on the mat is no smaller for lying there
+
+    def scene(hand, deep):
+        """Uke's left arm goes across the picture; Tori's right hand is at `hand` [T,2] from its elbow. 100 pixels a metre."""
+        obs = np.zeros((2, T, 6, 2)); obs[0] += 900; obs[1, :, 3:] -= 900
+        arm = np.c_[np.linspace(200, 320, T), np.full(T, 300.0)]
+        for k, off in (("LeftHand", 25), ("LeftLowerArm", 0), ("LeftUpperArm", -28)):
+            obs[1, :, idx[k]] = arm + [off, 0]
+        for k, off in (("RightHand", 0), ("RightLowerArm", -80), ("RightUpperArm", -150)):       # from above
+            obs[0, :, idx[k]] = arm + hand + [0, off]
+        pos = np.concatenate([obs / 100, np.zeros((2, T, 6, 1))], 3)
+        pos[1, ..., 2] = deep
+        return pos, obs
+    held = np.full((T, 2), 400.0); held[5:14] = [-10, 3]; held[9] = [-10, 25]
+    seen = np.ones((T, 2))
+    got = solve.find_links(*scene(held, 2.0), seen, idx, size, fps)
+    check([x[:6] for x in got] == [(0, 1, "RightHand", "Left", 5, 13)], "a grip by the elbow is a grip, however far apart the bodies were put")
+    check(len(got) == 1 and np.allclose(got[0][6][5, 2], 2.0), "and it is the other's arm that is held")
+    passing = np.c_[np.linspace(-150, 110, T), np.zeros(T)]
+    check(not solve.find_links(*scene(passing, 2.0), seen, idx, size, fps), "a hand passing in front, two metres off, is not")
+    check(not solve.find_links(*scene(held, 2.0), seen * [1, 0], idx, size, fps), "nor one on an arm that was not seen")
+
+
 def test_place():
     """Someone walks and stops; the picture is a few pixels off and the first guess a hand's breadth."""
     fps, T = 15.0, 45

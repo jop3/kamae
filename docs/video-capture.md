@@ -93,7 +93,11 @@ movements that are known; `tests/test_capture.gd` holds the tool to the file, bo
 ## What it cannot do
 
 - **Depth is weaker than the picture.** Seen from the clip's camera the figures match it; how far
-  they are apart along the line of sight is worked out from size and the mat, and can be 10–30 cm off.
+  they are apart along the line of sight is worked out from size, the mat, and hands that hold the other's arm. Without a grip it can be
+  10–30 cm off, in small pictures half a metre or more. A grip is seen in the picture, a third of a second or longer, and then
+  trusted over the depth, which had put some pins two metres apart. Tried on 107 grips, each left out of the solve in turn
+  and the others kept: the hand came within 28 cm of the arm it held on average (36 before, when a grip counted only if the depth
+  agreed already), and within 41 cm for nine of ten (60).
   The lens is guessed unless `focal` is given.
 - **Techniques on the knees are placed less surely.** Standing people say which way is up; kneeling ones hardly do,
   so the camera's tilt is then a guess. If the figures float, sink or drift apart in depth, give `tilt`.

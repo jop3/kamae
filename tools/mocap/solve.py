@@ -44,6 +44,7 @@ def rotmean(q, w=None):
     return Rot.from_quat(q).mean(w)
 
 
+LINK = 15.0      # how hard a grip pulls two bodies together along the line of sight
 HAND = ("Hand", "Thumb", "Index", "Middle", "Ring", "Little")
 
 
@@ -236,7 +237,7 @@ def place(rel, obs, cam_R, focal, c, low, sole, start, w, h, fps, links):
                 d = X[ma, t] + pa[t] - C
                 d /= np.linalg.norm(d)
                 eq([(var(ma, t) + a, d[a]) for a in range(3)] + [(var(mb, t) + a, -d[a]) for a in range(3)],
-                   (pb[t] - pa[t]) @ d, 15.0)
+                   (pb[t] - pa[t]) @ d, LINK)
         A = sp.csr_matrix((vals, (rows, cols)), shape=(r[0], 3 * M * T))
         X = spsolve((A.T @ A + 1e-9 * sp.eye(3 * M * T)).tocsc(), A.T @ np.array(rhs)).reshape(M, T, 3)
         if it >= 2:
@@ -246,9 +247,13 @@ def place(rel, obs, cam_R, focal, c, low, sole, start, w, h, fps, links):
     return X, planted
 
 
-def find_links(pos, obs, idx, size):
-    """Hands that hold the other's arm: a hand and a forearm (or hand) together in the picture for a
-    third of a second or more, and no more than arm's reach apart in depth."""
+def find_links(pos, obs, seen, idx, size, fps):
+    """Hands that hold the other's arm: [(whose, of whom, hand, arm, first, last, the point held [T,3])].
+    A hand and an arm are together in the picture for a third of a second or more (a single frame between may say otherwise).
+    Two that only pass in front of each other are so too, so they must also come within arm's reach in depth at some
+    moment of it, or go the same way together. How far apart they are the rest of the time says nothing: that is the depth's own
+    error, a metre or two at worst, and what the grip is there to put right.
+    seen [T,M]: whether each was seen at all; size [M,T]: how tall each would stand there, in pixels."""
     if len(pos) < 2:
         return []
     T = pos.shape[1]
@@ -256,23 +261,42 @@ def find_links(pos, obs, idx, size):
     for a, b in ((0, 1), (1, 0)):
         for ha in ("LeftHand", "RightHand"):
             for hb in ("Left", "Right"):
-                ja, jb, je = idx[ha], idx[hb + "Hand"], idx[hb + "LowerArm"]
-                pa, w2, e2 = obs[a][:, ja], obs[b][:, jb], obs[b][:, je]
-                axis = e2 - w2
-                u = np.clip(((pa - w2) * axis).sum(1) / np.maximum((axis ** 2).sum(1), 1e-6), 0, 0.5)
-                near = np.linalg.norm(w2 + u[:, None] * axis - pa, axis=1) < 0.085 * size[b]
-                pb = pos[b][:, jb] + u[:, None] * (pos[b][:, je] - pos[b][:, jb])
-                near &= np.linalg.norm(pos[a][:, ja] - pb, axis=1) < 0.7
+                hand = obs[a][:, idx[ha]]
+                arm = obs[b][:, [idx[hb + x] for x in ("Hand", "LowerArm", "UpperArm")]]
+                away, up, to = np.full(T, np.inf), np.zeros(T), np.zeros((T, 3))
+                for bone, (x, y) in enumerate((("Hand", "LowerArm"), ("LowerArm", "UpperArm"))):
+                    jx, jy = idx[hb + x], idx[hb + y]
+                    axis = obs[b][:, jy] - obs[b][:, jx]
+                    u = np.clip(((hand - obs[b][:, jx]) * axis).sum(1) / np.maximum((axis ** 2).sum(1), 1e-6), 0, 1)[:, None]
+                    far = np.linalg.norm(obs[b][:, jx] + u * axis - hand, axis=1) / size[b]
+                    m = far < away
+                    away[m], up[m] = far[m], bone + u[m, 0]
+                    to[m] = (pos[b][:, jx] + u * (pos[b][:, jy] - pos[b][:, jx]))[m]
+                near = (away < 0.085) & (seen[:, [a, b]] > 0).all(1)
+                near[1:-1] |= near[:-2] & near[2:] & (away[1:-1] < 0.17)
+                gap = np.linalg.norm(pos[a][:, idx[ha]] - to, axis=1)
                 t = 0
                 while t < T:
                     if near[t]:
                         e = t
                         while e + 1 < T and near[e + 1]:
                             e += 1
-                        out.append((a, b, ha, hb, t, e, pb))
+                        if e - t + 1 >= fps / 3 and (gap[t:e + 1].min() < 0.7 or together(hand[t:e + 1], arm[t:e + 1], up[t:e + 1], size[b, t:e + 1])):
+                            out.append((a, b, ha, hb, t, e, to))
                         t = e
                     t += 1
     return out
+
+
+def together(hand, arm, up, size):
+    """A hand [T,2] and the place it is at on an arm [T,3,2] (wrist, elbow, shoulder; `up`: 0 to 2 along it) go a fifth of a
+    body's height or more, and hardly from each other."""
+    k = np.median(up)
+    i = min(int(k), 1)
+    place = arm[:, i] + (k - i) * (arm[:, i + 1] - arm[:, i])
+    way = min(np.ptp(x / size[:, None], axis=0).max() for x in (hand, place))
+    off = (hand - place) / size[:, None]
+    return way > 0.2 and np.linalg.norm(off - np.median(off, 0), axis=1).mean() < 0.1 * way
 
 
 def main():
@@ -432,15 +456,20 @@ def main():
     sole[..., 1] -= np.array([q["scale"] for q in people])[:, None, None] * rest_sole
     start = np.stack([q["start"] for q in people])
     X, planted = place(rel, obs, cam_R, d["focal"], c, low, sole, start, w, h, fps, [])
-    size = [np.median(d["box"][:, p, 3] - d["box"][:, p, 1]) for p in range(m)]
     allobs = [q["seen"][:, J] for q in people]
-    links = []
-    for (pa, pb, ha, hb, t0, t1, at) in find_links(np.stack([q["P"] + X[i][:, None] for i, q in enumerate(people)]), allobs, hands, size):
-        if t1 - t0 + 1 >= fps / 3:
+    C = np.array([0, h, 0])
+    said = []
+    for _ in range(2):                     # a grip that puts one depth right can bring out another
+        size = np.stack([q["height"] * d["focal"] / np.linalg.norm(X[i] - C, axis=1) for i, q in enumerate(people)])
+        links, said = [], []
+        for (pa, pb, ha, hb, t0, t1, at) in find_links(np.stack([q["P"] + X[i][:, None] for i, q in enumerate(people)]), allobs, w, hands, size, fps):
             links.append((pa, pb, people[pa]["P"][:, hands[ha]], at - X[pb], t0, t1))
-            print("%s's %s on %s's %s forearm, %.2f-%.2f s" % (ids[pa], ha, ids[pb], hb.lower(), t0 / fps, t1 / fps))
-    if links:
+            said.append("%s's %s on %s's %s arm, %.2f-%.2f s" % (ids[pa], ha, ids[pb], hb.lower(), t0 / fps, t1 / fps))
+        if not links:
+            break
         X, planted = place(rel, obs, cam_R, d["focal"], c, low, sole, start, w, h, fps, links)
+    for line in said:
+        print(line)
 
     if not a.no_reach:
         for p, q in enumerate(people):

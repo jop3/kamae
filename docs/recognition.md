@@ -14,14 +14,16 @@ distance: 0 is the same movement, and past 0.25 the answer is "not known".
 
 ## How good it is (2027-01-01): kinds, not yet names
 
-The first fair test: one series, seven techniques against katatedori, by three pairs (`captures/recipes/tw1a_*`, `tw1b_*`, `tw1w_*`), each round named by
-everything but its own people's rounds.
+Two series: seven techniques against katatedori by three pairs (`captures/recipes/tw1a_*`, `tw1b_*`, `tw1w_*`), and six against shomenuchi by two teachers
+(`tw7y_*`, `tw7w_*`). Each round is named by everything but its own people's rounds, whatever the attack.
 
-- The name, each round compared only with the other two pairs' (23 rounds, seven techniques): the right one is nearest for 19. All 14 throws (kokyunage, kirikaeshi,
-  zenponage, kaitennage) are right; of the 9 pins, 5: ikkyo all three times, nikyo and yonkyo once each. The pins differ in the grip.
-  Reading the hands close up (the second pair's, 40 pixels long, the largest of the three) did not help: in the grips they are blurred or hidden, and fewer than
-  half could be read in ikkyo. Comparing only the end of the movement did not either (at best 5 of 9). It takes closer or sharper film.
-- With two pairs it was 8 of 11: a third film of the same series did more than any change to the comparison.
+- The right name is nearest for 27 of 35: 19 of 23 in the first series (12 of 14 throws, 7 of 9 pins), 8 of 12 in the second, which was filmed from farther
+  off, has one other teacher to go by, and was first seen after the method was fixed (then 7 of 12). It is among the first three for 34.
+- The distance between the two people matters more than how they are compared: when a grip began to put the bodies' depth right (`find_links` in
+  `tools/mocap/solve.py`), the same rounds went from 23 to 27, the pins of the first series from 4 to 7 of 9, with nothing changed here.
+- What did not help the pins: reading the hands close up (in the grips they are blurred or hidden, and fewer than half could be read in the largest film), and
+  comparing only the end of the movement. Both were tried before the depth was put right.
+- With two pairs it was 8 of 11, with three 19 of 23. But the second series cost the first three rounds before the depth was put right: more names are also more to mistake it for.
 - Two of the third pair's rounds were first wrong because Tori and Uke had got each other's names in the capture as one passed behind the other. That is now noticed
   (`tools/mocap/names.py`), and it is the first thing to check when a round is unlike all others of its name.
 - Four of the names were first given wrongly, and kokyunage then failed: **the first three techniques of this series are done in turn, then again on the
@@ -32,20 +34,21 @@ everything but its own people's rounds.
 ### Attacks, from films of them
 
 So attacks are now learned from films: the movement from half a second before Uke's hand first touches Tori to a third of a second after, run beside
-the same stretch of every filmed attack (`attack_by_films`). Seven attacks, each by two teachers, a person's own rounds never used to name that person's:
+the same stretch of every filmed attack (`attack_by_films`). Seven attacks, each by two teachers or more, a person's own rounds never used to name that person's:
 
 | Attack | Nearest is right |
 |---|---|
-| katatedori | 21 of 22 |
-| yokomenuchi | 4 of 4 |
-| shomenuchi | 3 of 4 |
-| ryokatadori | 9 of 11 |
+| katatedori | 21 of 23 |
+| yokomenuchi | 3 of 5 |
+| shomenuchi | 13 of 16 |
+| ryokatadori | 10 of 11 |
 | chudan_tsuki | 5 of 11 |
-| katadori_menuchi | 4 of 9 |
+| katadori_menuchi | 3 of 9 |
 | ryotedori | 0 of 4 |
 
 The settings were fixed after the first ten clips that are not katatedori. Of the 14 that came next 7 were right, and of the 19 after those (ryokatadori, chudan_tsuki, katadori_menuchi;
-by then with more examples of each) 13; one in seven would be chance. Nearer than 0.35 the name is given: 32 right, 5 wrong. The mistakes are mostly katatedori, which has twice
+by then with more examples of each) 13; one in seven would be chance. Nearer than 0.35 the name is given: 37 right, 9 wrong (39 and 5 before the
+depth was put right, which helped the techniques and not the attacks: 57 of 78 became 55 of 79, and shomenuchi was 15 of 16). The mistakes are mostly katatedori, which has twice
 the examples of any other. Script motions are still named by the catalogue.
 
 Before that, on our own scripts:
