@@ -14,6 +14,7 @@ import camera
 import capture
 import hands
 import held
+import follow
 import names
 import people
 import readings
@@ -117,6 +118,18 @@ def test_read_twice():
     pick = readings.each(np.ones((n, 2, 1), bool), fit, kp, see[..., :2] / see[..., 2:] * 800, cam, np.tile(np.eye(3), (n, 1, 1)), fps)
     check((pick[:, 0] == 0).all() and (pick[10:16, 1] == -1).all(), "one body read for two people is the one's it moves with, and the other is hidden")
     check((pick[20:24, 1] == -1).all() and (np.delete(pick[:, 1], [*range(10, 16), *range(20, 24)]) == 0).all(), "and nobody is twice as far off for a moment")
+
+
+def test_pointed_out_is_not_overruled():
+    low = lambda x0, x1, v: np.where((np.arange(20) >= x0) & (np.arange(20) < x1), v, -9.0)[None] * np.ones((20, 1))
+    for told in ((False, True), (True, False), (False, False)):
+        # One who was pointed out, not strongly seen, and one who is followed and spills over them.
+        weak, strong = {"low": low(8, 16, 2.0)}, {"low": low(0, 16, 6.0)}
+        got = [weak, strong] if told[0] else [strong, weak]
+        follow.Follower._share(got, told)
+        mine = (weak["low"] > 0).sum()
+        check(not ((got[0]["low"] > 0) & (got[1]["low"] > 0)).any(), "no pixel is two people's")
+        check(mine == (160 if any(told) else 0), "who is pointed out keeps their outline (%d px, told %s)" % (mine, told))
 
 
 def test_within_reach():

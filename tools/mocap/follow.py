@@ -104,7 +104,7 @@ class Follower:
             if gates is not None:
                 for k, g in enumerate(got):
                     g["low"] = np.where(gates[i, k], g["low"], -10)
-            self._share([g for g in got])
+            self._share(got, [i in given[k] for k in range(m)])
             for k, g in enumerate(got):
                 low[i, k], sure[i, k], there[i, k] = np.clip(g["low"], -20, 20), g["iou"], g["there"] > 0
                 if i in given[k]:
@@ -118,26 +118,17 @@ class Follower:
         return low, sure, there
 
     @staticmethod
-    def _share(got):
-        """No pixel is two people's: it goes to whoever is surer of it."""
+    def _share(got, told=(False, False)):
+        """No pixel is two people's: it goes to whoever is surer of it, but one who was pointed out there
+        (told) is not overruled by one who is only followed."""
         if len(got) < 2:
             return
         a, b = got[0]["low"], got[1]["low"]
         first = a >= b
+        if told[0] != told[1]:
+            first = a > 0 if told[0] else b <= 0
         got[0]["low"] = np.where(first, a, np.minimum(a, -4))
         got[1]["low"] = np.where(first, np.minimum(b, -4), b)
-
-
-def filled(on, box, w, h):
-    """How well an outline [256, 256] fills a box of them: 1 when it reaches all its sides, near 0 for a
-    scrap or a scatter of dots."""
-    ys, xs = np.nonzero(cv2.morphologyEx(on.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)))
-    if not len(xs):
-        return 0.0
-    a = np.array([xs.min() * w, ys.min() * h, (xs.max() + 1) * w, (ys.max() + 1) * h]) / 256.0
-    b = np.array(box[:4], float)
-    both = np.prod(np.maximum(np.minimum(a[2:], b[2:]) - np.maximum(a[:2], b[:2]), 0))
-    return float(both / (np.prod(a[2:] - a[:2]) + np.prod(b[2:] - b[:2]) - both))
 
 
 def mask(low, w, h):

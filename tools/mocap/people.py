@@ -208,14 +208,6 @@ class People:
                 gates = np.stack([self.gate(guess[i], H, min(abs(i - t) for t in way)) for i in range(n)])
                 low, sure, _ = f.follow([prompts], gates[:, None])
                 del f
-                # Taking the other one out can take some of this one too. Round a place pointed out by hand,
-                # where they are is known: the look that fills it better stays.
-                for i in range(n):
-                    if i and any(abs(i - t) <= fps / 2 for t in keys[k]):
-                        was, now = (follow.filled(x > 0, guess[i], w, h) * s for x, s in (
-                            (self.low[i, k], self.sure[i, k]), (low[i, 0], sure[i, 0])))
-                        if was > now:
-                            low[i, 0], sure[i, 0] = self.low[i, k], self.sure[i, k]
                 self.low[:, k] = np.where(self.low[:, 1 - k] > 0, np.minimum(low[:, 0], -4), low[:, 0])
                 self.sure[:, k] = sure[:, 0]
             box = {}
