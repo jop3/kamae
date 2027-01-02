@@ -1,0 +1,11 @@
+{
+ "name": "Tsuzukiwaza 29, bokken, kumitachi 1: first exchange",
+ "source": "a private film, not for publication",
+ "clip": "tw29.mp4",
+ "start": 9.0, "end": 13.0, "fps": 12.5,
+ "people": [[505, 200], [130, 210]],
+ "uke_hakama": true,
+ "weapons": {"tori": "bokken", "uke": "bokken"},
+ "hands": false,
+ "note": "480 lines, side on, plain wall; who is tori is only how we call them"
+}
