@@ -85,6 +85,17 @@ def test_readings():
     pick = readings.choose(have, fit, kp, np.tile([0, 0, 5.0], (n, 2, 1)), np.tile(np.eye(3), (n, 1, 1)), fps)
     check((pick[[8, 9, 10]] == -1).all() and (pick[[18, 19]] == 1).all() and (np.delete(pick, [8, 9, 10, 18, 19]) == 0).all(),
           "a body does not jump: the reading that moves on is taken, or none")
+    # Rolling right round in 0.7 s, its origin a metre from the hips and going round with it; halfway a reading of it standing up.
+    n, fps = 20, 10.0
+    hips = base[[9, 10]].mean(0)
+    spin = [Rot.from_euler("x", 50 * np.clip(t - 6, 0, 7), degrees=True).as_matrix() for t in range(n)]
+    true = np.stack([(base - hips) @ Q.T for Q in spin])
+    at = np.stack([Q @ [0, 1.0, 0] for Q in spin])
+    kp = np.stack([true - at[:, None]] * 2, 1); cam = np.stack([at + [0, 0, 5.0]] * 2, 1)
+    have = np.zeros((n, 2), bool); have[:, 0] = have[9:11, 1] = True
+    kp[9:11, 0], cam[9:11, 0] = kp[0, 0], cam[0, 0]
+    pick = readings.choose(have, np.full((n, 2), 0.85), kp, cam, np.tile(np.eye(3), (n, 1, 1)), fps)
+    check((pick[9:11] == 1).all() and (np.delete(pick, [9, 10]) == 0).all(), "a body may roll right over, but does not stand up in the middle of it")
     keys = capture.key_boxes(["1.02 uke 1,2,30,40"], ["tori", "uke"], [0.0, 0.5, 1.0])
     check(list(keys[1]) == [2] and not keys[0], "--at names a person and the nearest frame")
 

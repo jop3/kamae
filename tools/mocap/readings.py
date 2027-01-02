@@ -7,6 +7,7 @@ import numpy as np
 
 BONES = [(5, 6), (9, 10), (5, 9), (6, 10), (5, 7), (7, 62), (6, 8), (8, 41), (9, 11), (11, 13), (10, 12), (12, 14), (0, 69)]
 JOINTS = [0, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 41, 62]
+TURNING = 10.0       # radians a second a body may well turn over at, as in a roll
 LEFT_OUT = 0.9       # what a frame without a reading costs, at 12 frames a second
 
 
@@ -34,22 +35,35 @@ def fits(kp2d, own, others):
     return float(max(1 - 2.2 * off - 1.2 * max(bare - 0.15, 0), 0) * (0.3 + 0.7 * seen))
 
 
+def turned(a, b):
+    """How far the bodies a [c, joints, 3] turn as a whole to lie best on b [joints, 3]: radians [c], and what is left of
+    the way between them then, in metres [c]. Both about the hips."""
+    U, D, V = np.linalg.svd(np.einsum("cji,jk->cik", a, b))
+    U[:, :, 2] *= np.sign(np.linalg.det(U @ V))[:, None]
+    Q = U @ V                                                                # a @ Q lies on b
+    angle = np.arccos(np.clip((np.trace(Q, axis1=1, axis2=2) - 1) / 2, -1, 1))
+    return angle, np.sqrt((np.linalg.norm(a @ Q - b, axis=2) ** 2).mean(1))
+
+
 def choose(have, fit, kp3d, cam_t, R, fps, prefer=0.06):
     """have, fit [n, c]; kp3d [n, c, 70, 3]; cam_t [n, c, 3]. The reading for every frame, -1 for none."""
     n, c = have.shape
     body = np.einsum("tji,tckj->tcki", R, kp3d[:, :, JOINTS] - kp3d[:, :, [9, 10]].mean(2, keepdims=True))
-    at = np.einsum("tji,tcj->tci", R, cam_t)
+    at = np.einsum("tji,tcj->tci", R, cam_t + kp3d[:, :, [9, 10]].mean(2))      # the hips; the body's own origin swings about them
     skip = LEFT_OUT * min(1, 12 / fps)
     cost = np.full((n, c), np.inf); back = np.full((n, c, 2), -1)
     for t in range(n):
         for a in np.nonzero(have[t])[0]:
-            own = 2.5 * (0.62 - fit[t, a]) * min(1, 12 / fps) * 1.0 + prefer * a
+            own = 2.5 * (0.62 - fit[t, a]) * min(1, 12 / fps) * 1.0 + prefer * min(a, 2)
             best, frm = skip * t, (-1, -1)
             for s in range(t - 1, max(-1, t - int(3 * fps) - 1), -1):
                 gap = skip * (t - s - 1)
                 dt = min((t - s) / fps, 0.6)
                 go = np.linalg.norm(body[t, a] - body[s], axis=2)                       # [c, joints]
                 move = (np.sqrt((go ** 2).mean(1)) / (0.07 + 2.2 * dt)) ** 2
+                # Somebody rolling turns over whole: then the shape may change as much as ever, and the turning has its own limit.
+                angle, left = turned(body[s], body[t, a])
+                move = np.minimum(move, (left / (0.07 + 2.2 * dt)) ** 2 + (angle / (0.2 + TURNING * dt)) ** 2)
                 side = (np.linalg.norm((at[t, a] - at[s]) * [1, 1, 0.3], axis=1) / (0.15 + 3.0 * dt)) ** 2
                 total = np.where(have[s], cost[s] + gap + 1.2 * move + 0.5 * side, np.inf)
                 q = int(np.argmin(total))
@@ -76,6 +90,12 @@ def doubtful(fit, kp3d, cam_t, R, fps):
     bad[1:] |= jump > 2.6
     bad[:-1] |= jump > 2.6
     return bad
+
+
+def unread(have, fit, kp3d, cam_t, R, fps, good=0.65):
+    """Frames with no reading that lies well on the person and moves with the rest."""
+    pick = choose(have, fit, kp3d, cam_t, R, fps)
+    return np.nonzero((pick < 0) | (fit[np.arange(len(fit)), pick] < good))[0]
 
 
 def lean(kp2d):

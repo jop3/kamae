@@ -30,7 +30,7 @@ import readings
 from people import People
 
 
-READINGS = 3      # of a person in a frame: as it is, alone in the room, alone and turned
+READINGS = 6      # of a person in a frame: as it is, alone in the room, alone and turned, and by the other three quarter turns
 
 
 def frames(clip, start, end, fps):
@@ -228,7 +228,7 @@ def main():
         if not os.path.exists(old):
             continue
         o = np.load(old)
-        if str(o["clip"]) != os.path.basename(a.clip) or "have" not in o or o["have"].shape[1:] != (m, READINGS):
+        if str(o["clip"]) != os.path.basename(a.clip) or "have" not in o or o["have"].shape[1] != m or o["have"].shape[2] > READINGS:
             continue
         for i in range(n):
             at = np.nonzero(np.abs(o["times"] - times[i]) < 1e-3)[0]
@@ -237,7 +237,7 @@ def main():
             for k in range(m):
                 if not data["have"][i, k].any() and np.abs(o["box"][at[0], k] - boxes[i, k]).max() < 1.5:
                     for x in [*FIELDS, "have", "roll", "fit"]:
-                        data[x][i, k] = o[x][at[0], k]
+                        data[x][i, k, :o[x].shape[2]] = o[x][at[0], k]
     body = []
     clock = [time.time(), 0]
 
@@ -271,18 +271,27 @@ def main():
     judge()
     # Where that does not convince, the person is looked at again alone in the room, and turned upright
     # as they were in the frames around it that do convince.
-    again, clock[:] = [], [time.time(), 0]
+    again = []
     for k in range(m):
         bad = readings.doubtful(data["fit"][:, k, 0], data["kp3d"][:, k, 0], data["cam_t"][:, k, 0], view["R"], fps)
         good = np.nonzero(~bad)[0]
         for i in np.nonzero(bad)[0]:
             near = good[np.argmin(np.abs(good - i))] if len(good) else i
             again += [(i, k, 1, 0.0), (i, k, 2, round(readings.lean(data["kp2d"][near, k, 0]) / 15) * 15.0 or 180.0)]
-    again = [x for x in again if not data["have"][x[0], x[1], x[2]]]
-    for q, (i, k, c, roll) in enumerate(again, 1):
-        read(i, k, c, who.alone(i, k), roll)
-        progress(q, len(again), "looking again")
-    judge()
+
+    def look_again(what, at):
+        at, clock[:] = [x for x in at if not data["have"][x[0], x[1], x[2]]], [time.time(), 0]
+        for q, (i, k, c, roll) in enumerate(at, 1):
+            read(i, k, c, who.alone(i, k), roll)
+            progress(q, len(at), what)
+        judge()
+    look_again("looking again", again)
+    # Somebody rolling is the right way up in none of these for long: where still nothing fits, from all sides.
+    again = []
+    for k in range(m):
+        for i in readings.unread(data["have"][:, k], data["fit"][:, k], data["kp3d"][:, k], data["cam_t"][:, k], view["R"], fps):
+            again += [(i, k, 2 + q, (data["roll"][i, k, 2] + 90.0 * q + 180) % 360 - 180) for q in (1, 2, 3)]
+    look_again("from all sides", again)
     np.savez_compressed(a.out, **common, **data)
     if os.path.exists(partial):
         os.remove(partial)

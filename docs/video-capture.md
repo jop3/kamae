@@ -86,8 +86,9 @@ Movements are smooth, and people do not jump from one place to another: that is 
   away, however close in the picture, and is never it.
 - **What they do** (`models.Body`, `readings.py`). The body model reads every person on every frame. Where its body does not lie on the
   person's outline, or is not one they could have moved into, they are read again alone in the empty room, and
-  turned upright. Of all readings the chain is taken that lies on the person and moves as a body
-  does; where none does, they count as hidden.
+  turned upright. Where that does not fit either, they are read from the other three sides too: in a roll nobody is the right way up for long.
+  Of all readings the chain is taken that lies on the person and moves as a body
+  does; where none does, they count as hidden. A body may turn over whole, at up to 10 radians a second or so; only how its shape changes is held to walking pace.
 - **Their hands** (`hands.py`). In a picture of a whole person a hand is a few pixels, and the fingers read there are likely
   ones, not those in the film. So each hand is cut out of the clip and read again, close up, by the body model's own hand network. A hand that does not end its own arm, bends as no wrist does, or is the other's
   (in a grip) is turned down, and the movement goes on through it. The arm is then moved so that the wrist lies where it was seen. `"hands": false` in the recipe leaves this out, and takes a third of the time.
