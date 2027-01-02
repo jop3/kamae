@@ -28,8 +28,7 @@ WRIST = np.array([1.7, 1.0, 1.5])      # radians a wrist turns, bends sideways, 
 
 def picks(d):
     """The reading solve.py will take, for every frame and person; -1 where there is none."""
-    return np.stack([readings.choose(d["have"][:, p], d["fit"][:, p], d["kp3d"][:, p], d["cam_t"][:, p], d["R"], float(d["fps"]))
-                     for p in range(d["have"].shape[1])], 1)
+    return readings.each(d["have"], d["fit"], d["kp3d"], d["kp2d"], d["cam_t"], d["R"], float(d["fps"]))
 
 
 def judge(params, kp, body, length, agrees):

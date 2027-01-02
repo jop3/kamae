@@ -46,6 +46,8 @@ def rotmean(q, w=None):
     return Rot.from_quat(q).mean(w)
 
 
+REACH = 1.5      # metres between the hips of two who hold each other, at the very most: the longest in the captures, arms and body stretched
+BETWEEN = 1.5    # seconds from one grip to the next in which they are taken not to have parted
 LINK = 15.0      # how hard a grip pulls two bodies together along the line of sight
 HAND = ("Hand", "Thumb", "Index", "Middle", "Ring", "Little")
 OFF = 0.06       # of a person's height: figures this far off their pictures stand on a mat that is tilted wrong
@@ -94,8 +96,9 @@ def believe(d):
     n, m = d["have"].shape[:2]
     w, sure = np.zeros((n, m)), np.zeros((n, m, 2), bool)
     out = {k: np.zeros((n, m) + d[k].shape[3:]) for k in ("shape", "params", "cam_t", "kp3d", "kp2d", "roll")}
+    picks = readings.each(d["have"], d["fit"], d["kp3d"], d["kp2d"], d["cam_t"], d["R"], float(d["fps"]))
     for p in range(m):
-        pick = readings.choose(d["have"][:, p], d["fit"][:, p], d["kp3d"][:, p], d["cam_t"][:, p], d["R"], float(d["fps"]))
+        pick = picks[:, p]
         known = np.nonzero(pick >= 0)[0]
         if len(known) == 0:
             raise SystemExit("nothing read of %s can be believed; look at the .track.jpg" % ("tori", "uke")[p])
@@ -297,6 +300,19 @@ def film_tilt(off, own, film):
     return film if off(film) <= FILM * off(own) else own
 
 
+def holding(links, T, fps):
+    """[T]: the frames between one grip and the next, when that is not long: the two have not let each other go, though no
+    hand on an arm says so (a hold round the body, a parry, a hand behind a back)."""
+    held = np.zeros(T, bool)
+    for (*_, t0, t1) in links:
+        held[t0:t1 + 1] = True
+    on = np.nonzero(held)[0]
+    for a, b in zip(on[:-1], on[1:]):
+        if b - a <= BETWEEN * fps:
+            held[a:b] = True
+    return held
+
+
 def place(rel, obs, cam_R, focal, c, low, sole, start, w, h, fps, links):
     """Every person's path over the mat [M,T,3], solved at once and linear at each round.
     rel [M,T,J,3]: the seen joints from the hips; obs [M,T,J,2] in pixels; low [M,T]: how far below the
@@ -306,6 +322,7 @@ def place(rel, obs, cam_R, focal, c, low, sole, start, w, h, fps, links):
     X = start.copy()
     C = np.array([0, h, 0])      # the camera, over the mat
     planted = np.zeros((M, T, 2), bool)
+    held = holding(links, T, fps)
     for it in range(8):
         rows, cols, vals, rhs = [], [], [], []
         r = [0]
@@ -350,6 +367,16 @@ def place(rel, obs, cam_R, focal, c, low, sole, start, w, h, fps, links):
                 d /= np.linalg.norm(d)
                 eq([(var(ma, t) + a, d[a]) for a in range(3)] + [(var(mb, t) + a, -d[a]) for a in range(3)],
                    (pb[t] - pa[t]) @ d, LINK)
+        for t in np.nonzero(held)[0]:         # and never further apart than two outstretched arms
+            way = X[1, t] - X[0, t]
+            far = np.hypot(way[0], way[2])
+            if far > REACH:
+                d = 0.5 * (X[0, t] + X[1, t]) - C
+                d[1] = 0
+                d /= np.linalg.norm(d)
+                deep = way @ d
+                may = np.sqrt(max(REACH ** 2 - (far ** 2 - deep ** 2), 0))
+                eq([(var(1, t) + a, d[a]) for a in range(3)] + [(var(0, t) + a, -d[a]) for a in range(3)], np.sign(deep) * may, LINK)
         A = sp.csr_matrix((vals, (rows, cols)), shape=(r[0], 3 * M * T))
         X = spsolve((A.T @ A + 1e-9 * sp.eye(3 * M * T)).tocsc(), A.T @ np.array(rhs)).reshape(M, T, 3)
         if it >= 2:

@@ -8,6 +8,8 @@ import numpy as np
 BONES = [(5, 6), (9, 10), (5, 9), (6, 10), (5, 7), (7, 62), (6, 8), (8, 41), (9, 11), (11, 13), (10, 12), (12, 14), (0, 69)]
 JOINTS = [0, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 41, 62]
 TURNING = 10.0       # radians a second a body may well turn over at, as in a roll
+SIZE = 1.45          # so many times nearer or farther than just before and after nobody is
+SAME = 0.05          # of a body's size in the picture: two readings as near each other as this are of one and the same person
 LEFT_OUT = 0.9       # what a frame without a reading costs, at 12 frames a second
 
 
@@ -45,9 +47,25 @@ def turned(a, b):
     return angle, np.sqrt((np.linalg.norm(a @ Q - b, axis=2) ** 2).mean(1))
 
 
+def wrong_size(have, cam_t, fps):
+    """Readings far nearer or farther than the person is over the three seconds around them [n, c]: a strip of somebody, seen
+    beside whoever hides them, is easily read as a whole body twice as far off, and lies well on that strip."""
+    z = np.where(have, cam_t[:, :, 2].clip(0.1), np.nan)
+    first = np.where(have.any(1), z[np.arange(len(z)), have.argmax(1)], np.nan)     # the picture as it is, where it was read so
+    k = int(round(1.5 * fps))
+    out = np.zeros(have.shape, bool)
+    for t in range(len(z)):
+        near = first[max(0, t - k):t + k + 1]
+        near = near[~np.isnan(near)]
+        if len(near) >= 5:
+            out[t] = have[t] & (np.abs(np.log(np.where(have[t], z[t], 1.0) / np.median(near))) > np.log(SIZE))
+    return out
+
+
 def choose(have, fit, kp3d, cam_t, R, fps, prefer=0.06):
     """have, fit [n, c]; kp3d [n, c, 70, 3]; cam_t [n, c, 3]. The reading for every frame, -1 for none."""
     n, c = have.shape
+    have = have & ~wrong_size(have, cam_t, fps)
     body = np.einsum("tji,tckj->tcki", R, kp3d[:, :, JOINTS] - kp3d[:, :, [9, 10]].mean(2, keepdims=True))
     at = np.einsum("tji,tcj->tci", R, cam_t + kp3d[:, :, [9, 10]].mean(2))      # the hips; the body's own origin swings about them
     skip = LEFT_OUT * min(1, 12 / fps)
@@ -77,6 +95,44 @@ def choose(have, fit, kp3d, cam_t, R, fps, prefer=0.06):
         out[t] = a
         t, a = back[t, a]
     return out
+
+
+def each(have, fit, kp3d, kp2d, cam_t, R, fps):
+    """choose, for everybody in the picture [n, people, ...]: the reading for every frame and person [n, people]. Somebody hidden
+    behind another is easily read as that other one; the body then is the one's it moves with, and not the other's as well."""
+    have = have.copy()
+    people = range(have.shape[1])
+    pick = np.stack([choose(have[:, p], fit[:, p], kp3d[:, p], cam_t[:, p], R, fps) for p in people], 1)
+    if len(people) != 2:
+        return pick
+    body = np.einsum("tji,tpckj->tpcki", R, kp3d[:, :, :, JOINTS] - kp3d[:, :, :, [9, 10]].mean(3, keepdims=True))
+
+    def apart(t, p, a, q, b):
+        x, y = kp2d[t, p, a][JOINTS], kp2d[t, q, b][JOINTS]
+        return np.linalg.norm(x - y, axis=1).mean() / max(np.ptp(x, axis=0).max(), 1)
+
+    for _ in range(4):
+        one = np.zeros(len(pick), bool)
+        for t in np.nonzero((pick >= 0).all(1))[0]:
+            lies = fit[t, [0, 1], pick[t]]              # nearly the same, and badly on one of them while well on the other, is the same too
+            one[t] = apart(t, 0, pick[t, 0], 1, pick[t, 1]) < SAME * (2 if lies.min() < 0.72 and np.ptp(lies) > 0.15 else 1)
+        if not one.any():
+            break
+        on = np.nonzero(one)[0]
+        for run in np.split(on, np.nonzero(np.diff(on) > 2)[0] + 1):
+            far = []
+            for p in people:                      # from how this one is just before and after, where there are two bodies
+                mine = np.nonzero((pick[:, p] >= 0) & ~one)[0]
+                before, after = mine[mine < run[0]], mine[mine > run[-1]]
+                ends = [(before[-1], run[0])] * bool(len(before)) + [(after[0], run[-1])] * bool(len(after))
+                far.append(np.mean([np.linalg.norm(body[s, p, pick[s, p]] - body[t, p, pick[t, p]], axis=1).mean() for s, t in ends]) if ends else np.inf)
+            other = int(far[1] > far[0])
+            for t in run:
+                for a in np.nonzero(have[t, other])[0]:
+                    if apart(t, 1 - other, pick[t, 1 - other], other, a) < 2.5 * SAME:
+                        have[t, other, a] = False
+        pick = np.stack([choose(have[:, p], fit[:, p], kp3d[:, p], cam_t[:, p], R, fps) for p in people], 1)
+    return pick
 
 
 def doubtful(fit, kp3d, cam_t, R, fps):

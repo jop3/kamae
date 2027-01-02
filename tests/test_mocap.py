@@ -102,6 +102,42 @@ def test_readings():
     check(list(keys[1]) == [2] and not keys[0], "--at names a person and the nearest frame")
 
 
+def test_read_twice():
+    """Two people; for a while the one behind is read as the one in front, or as somebody tiny far off."""
+    n, fps = 30, 10.0
+    rng = np.random.default_rng(5)
+    a, b = rng.uniform([-0.3, -0.8, -0.2], [0.3, 0.8, 0.2], (2, 70, 3))
+    a[[9, 10]], b[[9, 10]] = [[0.1, 0, 0], [-0.1, 0, 0]], [[0.1, 0, 0], [-0.1, 0, 0]]
+    kp = np.tile(np.stack([a, b])[None, :, None], (n, 1, 1, 1, 1)) + rng.normal(0, 0.01, (n, 2, 1, 70, 3))
+    cam = np.tile([[[0, 0, 5.0]], [[0.2, 0, 5.5]]], (n, 1, 1, 1))
+    fit = np.full((n, 2, 1), 0.9)
+    kp[10:16, 1], cam[10:16, 1] = kp[10:16, 0], cam[10:16, 0]
+    cam[20:24, 1, 0, 2] = 11.0
+    see = kp + cam[:, :, :, None]
+    pick = readings.each(np.ones((n, 2, 1), bool), fit, kp, see[..., :2] / see[..., 2:] * 800, cam, np.tile(np.eye(3), (n, 1, 1)), fps)
+    check((pick[:, 0] == 0).all() and (pick[10:16, 1] == -1).all(), "one body read for two people is the one's it moves with, and the other is hidden")
+    check((pick[20:24, 1] == -1).all() and (np.delete(pick[:, 1], [*range(10, 16), *range(20, 24)]) == 0).all(), "and nobody is twice as far off for a moment")
+
+
+def test_within_reach():
+    """Two who hold each other, let go of the arms for a second while the one is read two metres too far off, and hold again."""
+    fps, T = 10.0, 30
+    joints = np.array([[0, 0.6, 0], [0.2, 0.4, 0], [-0.2, 0.4, 0], [0.1, -0.88, 0], [-0.1, -0.88, 0]])
+    at = np.array([[0, 0.93, -4.0], [0.2, 0.93, -4.4]])
+    R = np.tile(np.diag([1.0, -1, -1]), (T, 1, 1)); f = np.full(T, 800.0); c = np.array([320, 240.0]); h = 1.0
+    rel = np.tile(joints, (2, T, 1, 1))
+    start = np.tile(at[:, None], (1, T, 1))
+    start[1, 11:20] = [0.3, 0.93, -6.5]
+    cam = np.einsum("tij,mtkj->mtki", R, rel + start[:, :, None] - [0, h, 0])
+    obs = cam[..., :2] / cam[..., 2:] * 800 + c
+    sole = np.tile(joints[3:] + [0, -0.05, 0], (2, T, 1, 1))
+    hand = np.zeros((T, 3))
+    links = [(0, 1, hand, hand + [0, 0, 0.3], t0, t1) for t0, t1 in ((2, 9), (21, 28))]
+    gap = [np.linalg.norm(np.diff(solve.place(rel, obs, R, f, c, np.full((2, T), -0.93), sole, start, np.ones((T, 2)), h, fps, k)[0], axis=0)[0][15, [0, 2]]) for k in ([], links)]
+    check(gap[0] > 1.8 and gap[1] < solve.REACH + 0.15, "between one grip and the next they stay within reach of each other (%.1f m, not %.1f)" % (gap[1], gap[0]))
+    check(solve.holding(links, T, fps)[2:29].all() and not solve.holding([links[0], (*links[1][:4], 27, 28)], T, fps)[10:27].any(), "but not when it is long till the next")
+
+
 def test_turned():
     pos = np.random.default_rng(4).normal(size=(1, 5, 3)); q = Rot.random(5, random_state=1).as_quat()[None]
     t = np.radians(90); Q = np.array([[np.cos(t), -np.sin(t), 0], [np.sin(t), np.cos(t), 0], [0, 0, 1]])
