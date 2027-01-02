@@ -1,0 +1,12 @@
+{
+ "name": "Tsuzukiwaza 6: ushiro_ryotedori kotegaeshi, pair 3",
+ "source": "a private film, not for publication",
+ "clip": "tw6c.mp4",
+ "start": 68.4, "end": 74.2, "fps": 10,
+ "people": [[453, 313], [667, 330]],
+ "uke_hakama": true,
+ "by": "pair 3",
+ "attack": "ushiro_ryotedori", "technique": "kotegaeshi",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye; first side of two"
+}
