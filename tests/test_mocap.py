@@ -4,11 +4,13 @@ numpy, scipy and OpenCV; no models, no clip.   python3 tests/test_mocap.py"""
 import os
 import sys
 
+import cv2
 import numpy as np
 from scipy.spatial.transform import Rotation as Rot
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "mocap"))
 sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+import camera
 import capture
 import hands
 import held
@@ -476,6 +478,36 @@ def test_links():
     passing = np.c_[np.linspace(-150, 110, T), np.zeros(T)]
     check(not solve.find_links(*scene(passing, 2.0), seen, idx, size, fps), "a hand passing in front, two metres off, is not")
     check(not solve.find_links(*scene(held, 2.0), seen * [1, 0], idx, size, fps), "nor one on an arm that was not seen")
+
+
+def test_bare_room():
+    """A camera panned 16 degrees and back along a wall with some faint stains over a plain mat, two people before it:
+    no clear point to hold on to."""
+    size, f, c = (640, 480), 800.0, (320.0, 240.0)
+    rng = np.random.default_rng(3)
+    pan = np.r_[np.linspace(0, 16, 12), np.linspace(15, 9, 5)]
+    turns = [Rot.from_euler("yx", [p, 0.1 * p], degrees=True).as_matrix() for p in pan]
+    y, x = np.mgrid[0:480, 0:640].astype(np.float32)
+    stains = cv2.GaussianBlur(rng.normal(0, 1, (900, 1600)).astype(np.float32), (0, 0), 6)
+    stains *= 1.5 / stains.std()                         # one and a half of 255 greys
+
+    def shot(R, t):
+        d = np.stack([(x - c[0]) / f, (y - c[1]) / f, np.ones_like(x)], -1) @ R       # seen from the first frame
+        u, v = (d[..., 0] / d[..., 2] * f + 800).astype(np.float32), (d[..., 1] / d[..., 2] * f + 450).astype(np.float32)
+        g = np.where(v < 490, 150, 100) + cv2.remap(stains, u, v, cv2.INTER_LINEAR) + rng.normal(0, 1, u.shape)
+        g = np.repeat(g[..., None], 3, 2)
+        boxes = [(200 + 5 * t, 120, 270 + 5 * t, 330), (330, 130, 400, 340)]
+        for b in boxes:
+            g[b[1]:b[3], b[0]:b[2]] = rng.uniform(0, 255, 3)
+        return g.clip(0, 255).astype(np.uint8), boxes
+    cam = camera.Tracker(size)
+    for t, R in enumerate(turns):
+        cam.add(*shot(R, t))
+    view = cam.solve()
+    off = [np.degrees(Rot.from_matrix(a @ b.T).magnitude()) for a, b in zip(view["R"], turns)]
+    clear = [camera.match(camera.features(*shot(a, 0)), camera.features(*shot(b, 0))) for a, b in zip(turns[:4], turns[1:])]
+    check(all(m is None for m in clear) and not view["lost"], "a bare room has too few clear points, but is not lost")
+    check(max(off) < 0.5, "and the camera's turn is found (%.2f deg off at most)" % max(off))
 
 
 def test_place():
