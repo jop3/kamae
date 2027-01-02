@@ -1,0 +1,12 @@
+{
+ "name": "Tsuzukiwaza 6: ushiro_ryotedori ikkyo, pair 3, another uke",
+ "source": "a private film, not for publication",
+ "clip": "tw6d.mp4",
+ "start": 96.4, "end": 101.2, "fps": 10,
+ "people": [[853, 297], [672, 287]],
+ "uke_hakama": true,
+ "by": "pair 3",
+ "attack": "ushiro_ryotedori", "technique": "ikkyo",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye; second side of two"
+}

@@ -1,0 +1,12 @@
+{
+ "name": "Tsuzukiwaza 6: ushiro_hagaijime kokyunage, pair 3, another uke",
+ "source": "a private film, not for publication",
+ "clip": "tw6d.mp4",
+ "start": 65.6, "end": 69.4, "fps": 10,
+ "people": [[843, 313], [480, 297]],
+ "uke_hakama": true,
+ "by": "pair 3",
+ "attack": "ushiro_hagaijime", "technique": "kokyunage",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye; second side of two"
+}

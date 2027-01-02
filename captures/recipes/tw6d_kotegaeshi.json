@@ -1,0 +1,12 @@
+{
+ "name": "Tsuzukiwaza 6: ushirodori kotegaeshi, pair 3, another uke",
+ "source": "a private film, not for publication",
+ "clip": "tw6d.mp4",
+ "start": 19.2, "end": 23.6, "fps": 10,
+ "people": [[683, 329], [453, 329]],
+ "uke_hakama": true,
+ "by": "pair 3",
+ "attack": "ushirodori", "technique": "kotegaeshi",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye; first side of two"
+}
