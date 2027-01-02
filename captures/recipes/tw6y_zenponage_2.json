@@ -1,0 +1,12 @@
+{
+ "name": "Tsuzukiwaza 6: ushirodori zenponage, first teacher",
+ "source": "a private film, not for publication",
+ "clip": "tw6v.mp4",
+ "start": 57.6, "end": 60.9, "fps": 10,
+ "people": [[210, 140], [420, 160]],
+ "uke_hakama": true,
+ "by": "teacher 1",
+ "attack": "ushirodori", "technique": "zenponage",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye; second side of two"
+}

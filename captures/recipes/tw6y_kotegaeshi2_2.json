@@ -1,0 +1,12 @@
+{
+ "name": "Tsuzukiwaza 6: ushiro ryotedori kotegaeshi, first teacher",
+ "source": "a private film, not for publication",
+ "clip": "tw6v.mp4",
+ "start": 81.6, "end": 86.3, "fps": 10,
+ "people": [[275, 150], [70, 160]],
+ "uke_hakama": true,
+ "by": "teacher 1",
+ "attack": "ushiro_ryotedori", "technique": "kotegaeshi",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye; second side of two"
+}

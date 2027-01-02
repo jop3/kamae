@@ -1,0 +1,12 @@
+{
+ "name": "Tsuzukiwaza 6: ushirodori sankyo, first teacher",
+ "source": "a private film, not for publication",
+ "clip": "tw6v.mp4",
+ "start": 44.7, "end": 50.2, "fps": 10,
+ "people": [[290, 150], [400, 160]],
+ "uke_hakama": true,
+ "by": "teacher 1",
+ "attack": "ushirodori", "technique": "sankyo",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye; second side of two"
+}

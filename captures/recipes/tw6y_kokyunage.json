@@ -1,0 +1,12 @@
+{
+ "name": "Tsuzukiwaza 6: ushiro hagaijime kokyunage, first teacher",
+ "source": "a private film, not for publication",
+ "clip": "tw6v.mp4",
+ "start": 63.2, "end": 67.0, "fps": 10,
+ "people": [[325, 150], [90, 150]],
+ "uke_hakama": true,
+ "by": "teacher 1",
+ "attack": "ushiro_hagaijime", "technique": "kokyunage",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye; first side of two"
+}
