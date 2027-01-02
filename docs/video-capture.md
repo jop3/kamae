@@ -134,3 +134,6 @@ frame (xyzw, looking along −z), `focal` per frame in the clip's pixels}, perha
 the rotation (4); +y to the tip, the edge to −z}], `quality`, and `data`: base64 little-endian float32, a header
 [fps, frames, characters, bones], then per frame and character the ground position (3), a rotation (4), every bone's rotation in its
 parent (4 each) and the hips' height over the ground position, before scale (3).
+
+Films in Google Drive over 10 MB cannot be fetched by the agent. `tools/small_copies.ipynb`, run in Google Colab, cuts those in the folder `kamae` into pieces
+under the limit, in `kamae/small`, without coding them again.
