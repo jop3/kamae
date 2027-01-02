@@ -1,0 +1,13 @@
+{
+ "name": "ushiro_katatedori, first teacher, 3",
+ "source": "a private film, not for publication",
+ "clip": "tw2y.mp4",
+ "start": 28.3, "end": 29.9, "fps": 10,
+ "people": [[202, 189], [394, 187]],
+ "film_tilt": 5.5,
+ "uke_hakama": true,
+ "by": "teacher 1",
+ "attack": "ushiro_katatedori",
+ "hands": false,
+ "note": "only the attack; its name is the title of the series"
+}

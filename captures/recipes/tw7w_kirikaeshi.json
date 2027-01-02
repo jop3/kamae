@@ -1,0 +1,14 @@
+{
+ "name": "Tsuzukiwaza 7: shomenuchi kirikaeshi, second teacher",
+ "source": "a private film, not for publication",
+ "clip": "tw7w.mp4",
+ "start": 47.9, "end": 50.7, "fps": 10,
+ "people": [[440, 225], [150, 220]],
+ "at": ["49.4 tori 73,163,213,337", "49.4 uke 192,179,348,334", "50.6 tori 219,173,345,334", "50.6 uke 56,197,183,336"],
+ "film_tilt": 3,
+ "uke_hakama": true,
+ "by": "teacher 2",
+ "attack": "shomenuchi", "technique": "kirikaeshi",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye; one side of two"
+}

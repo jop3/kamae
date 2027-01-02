@@ -73,20 +73,27 @@ var _weapon_yaw: SpinBox
 var _pose_name: LineEdit
 var _pose_list: ItemList
 var player: SequencePlayer
+var captures: CapturePlayer
 var _seq_name: LineEdit
 var _seq_list: ItemList
 var _seq_files: ItemList
 var _seq_transition: SpinBox
 var _seq_hold: SpinBox
 var _seq_scrub: HSlider
+var _cap_files: ItemList
+var _cap_scrub: HSlider
+var _cap_time: Label
+var _cap_note: Label
 var _seq_time: Label
 var _sequence: Sequence
+var _sequence_path := ""   ## the file _sequence was read from or last written to
 var _export_status: Label
 ## Poses and sequences live in the project folder, next to the code, so the acceptance
 ## techniques ship with the repository and the instructor's own work is versioned with it.
 ## An exported build cannot write into res://, so it falls back to the user folder.
 static var POSES_DIR := "res://poses"
 static var SEQUENCES_DIR := "res://sequences"
+static var CAPTURES_DIR := "res://captures"
 
 
 ## Picks writable data folders: the project's own when running from source, the user folder in
@@ -107,12 +114,13 @@ static func choose_data_dirs() -> void:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(d))
 
 
-func setup(ctrl: PoseController, posing_scene: PosingScene, grip_director: GripDirector = null, orbit_camera: OrbitCamera = null, sequence_player: SequencePlayer = null) -> void:
+func setup(ctrl: PoseController, posing_scene: PosingScene, grip_director: GripDirector = null, orbit_camera: OrbitCamera = null, sequence_player: SequencePlayer = null, capture_player: CapturePlayer = null) -> void:
 	controller = ctrl
 	scene = posing_scene
 	grips = grip_director
 	camera = orbit_camera
 	player = sequence_player
+	captures = capture_player
 	choose_data_dirs()
 	custom_minimum_size.x = 300
 	var scroll := ScrollContainer.new()
@@ -414,6 +422,8 @@ func setup(ctrl: PoseController, posing_scene: PosingScene, grip_director: GripD
 		scene.primary_uke_id = _primary_uke.get_item_metadata(i) if i >= 0 else "")
 	crow.add_child(_primary_uke)
 
+	_build_captures(vb)
+
 	vb.add_child(_header("Poses"))
 	_pose_name = LineEdit.new(); _pose_name.placeholder_text = "Pose name"
 	vb.add_child(_pose_name)
@@ -502,15 +512,13 @@ func setup(ctrl: PoseController, posing_scene: PosingScene, grip_director: GripD
 	var exs := Button.new(); exs.text = "Export Front+Side stills of the sequence"
 	exs.tooltip_text = "Two stills per phase, front and side, at full size"
 	exs.pressed.connect(func():
-		if _sequence:
-			_on_save_sequence_pressed()
+		if await _on_save_sequence_pressed():
 			stills_export_requested.emit(_sequence, transparent.button_pressed))
 	vb.add_child(exs)
 	var exv := Button.new(); exv.text = "Export video of the sequence"
 	exv.tooltip_text = "Renders every frame in a second window, then encodes MP4 with ffmpeg (AVI if ffmpeg is missing)"
 	exv.pressed.connect(func():
-		if _sequence:
-			_on_save_sequence_pressed()
+		if await _on_save_sequence_pressed():
 			video_export_requested.emit(_sequence))
 	vb.add_child(exv)
 	_export_status = Label.new()
@@ -975,16 +983,20 @@ func _on_save_pose_pressed() -> void:
 	if err != OK:
 		push_error("SidePanel: could not save pose (%s)" % error_string(err))
 	_refresh_poses()
+	if player and _sequence:   # the sequence on screen may use this pose: play what was saved
+		var at := player.time
+		_reload_player()
+		player.time = at
 
 
 ## Asks before an existing pose file is replaced (spec §4). True when there is nothing to
 ## overwrite or the instructor confirmed.
-func _confirm_overwrite(path: String) -> bool:
+func _confirm_overwrite(path: String, what := "pose") -> bool:
 	if not FileAccess.file_exists(path):
 		return true
 	var dialog := ConfirmationDialog.new()
-	dialog.title = "Replace pose?"
-	dialog.dialog_text = "%s already exists.\nReplace it with the current scene?" % path.get_file()
+	dialog.title = "Replace %s?" % what
+	dialog.dialog_text = "%s already exists.\nReplace it?" % path.get_file()
 	dialog.ok_button_text = "Replace"
 	add_child(dialog)
 	var box := {"ok": false}
@@ -993,8 +1005,124 @@ func _confirm_overwrite(path: String) -> bool:
 	await dialog.visibility_changed   # closes on either button
 	if dialog.visible:
 		await dialog.visibility_changed
+	await get_tree().process_frame   # `confirmed` is emitted after the dialog has hidden itself
 	dialog.queue_free()
 	return box["ok"]
+
+
+# ---------------------------------------------------------------- captured from video
+
+## A clip as tools/mocap captured it: watched from anywhere, and taken apart into poses.
+func _build_captures(vb: VBoxContainer) -> void:
+	if captures == null:
+		return
+	vb.add_child(_header("From video"))
+	_cap_files = ItemList.new()
+	_cap_files.custom_minimum_size.y = 50
+	_cap_files.tooltip_text = "Movements captured from clips (captures/, made by tools/capture.sh)"
+	_cap_files.item_activated.connect(func(_i): _on_load_capture_pressed())
+	vb.add_child(_cap_files)
+	var row := HBoxContainer.new(); vb.add_child(row)
+	var load_btn := Button.new(); load_btn.text = "Load"; load_btn.pressed.connect(_on_load_capture_pressed); row.add_child(load_btn)
+	var do := func(what: Callable) -> void:
+		if player: player.pause()
+		what.call()
+	for b in [["|<", captures.step.bind(-1), "One frame back"], ["Play", captures.play, ""],
+			["Pause", func(): captures.playing = false, ""], [">|", captures.step.bind(1), "One frame on"]]:
+		var btn := Button.new(); btn.text = b[0]; btn.tooltip_text = b[2]
+		btn.pressed.connect(do.bind(b[1]))
+		row.add_child(btn)
+	_cap_time = Label.new(); _cap_time.text = "0.00 s"; row.add_child(_cap_time)
+	_cap_scrub = HSlider.new(); _cap_scrub.step = 0.001; _cap_scrub.max_value = 1.0
+	_cap_scrub.value_changed.connect(func(v: float):
+		if not _updating:
+			if player: player.pause()
+			captures.playing = false
+			captures.seek(v))
+	vb.add_child(_cap_scrub)
+	var row2 := HBoxContainer.new(); vb.add_child(row2)
+	var speed := OptionButton.new()
+	for s in [["1×", 1.0], ["½×", 0.5], ["¼×", 0.25], ["⅒×", 0.1]]:
+		speed.add_item(s[0]); speed.set_item_metadata(speed.item_count - 1, s[1])
+	speed.item_selected.connect(func(i: int): captures.speed = speed.get_item_metadata(i))
+	row2.add_child(speed)
+	var film := CheckButton.new(); film.text = "Clip's camera"
+	film.tooltip_text = "Look from where the clip was filmed, following its camera"
+	film.toggled.connect(func(on: bool):
+		captures.film_view = on
+		if on: captures.seek(captures.time))
+	row2.add_child(film)
+	var make := Button.new(); make.text = "Make poses and a sequence"
+	make.tooltip_text = "Saves the clip's phases (or evenly spread moments) as poses and a sequence of them, to make a variation of"
+	make.pressed.connect(_on_capture_to_sequence_pressed)
+	vb.add_child(make)
+	_cap_note = Label.new()
+	_cap_note.add_theme_font_size_override("font_size", 11)
+	_cap_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(_cap_note)
+	captures.time_changed.connect(func(t: float):
+		_updating = true
+		_cap_scrub.value = t
+		_cap_time.text = "%.2f s" % t
+		_updating = false)
+	_refresh_captures()
+
+
+func _refresh_captures() -> void:
+	_cap_files.clear()
+	var d := DirAccess.open(CAPTURES_DIR)
+	if d == null:
+		return
+	for f in d.get_files():
+		if f.get_extension() == "json":
+			_cap_files.add_item(f.get_basename())
+
+
+func _on_load_capture_pressed() -> void:
+	var sel := _cap_files.get_selected_items()
+	if sel.is_empty():
+		return
+	open_capture(CAPTURES_DIR.path_join(_cap_files.get_item_text(sel[0]) + ".json"))
+
+
+func open_capture(path: String) -> void:
+	var c := Capture.load(path)
+	if c == null:
+		_cap_note.text = "%s could not be read as a capture" % path.get_file()
+		return
+	if player:
+		player.pause()
+	_updating = true
+	_cap_scrub.max_value = maxf(c.duration(), 0.01)
+	_updating = false
+	captures.open(c)
+	if camera and not captures.film_view:
+		camera.apply_preset(CameraPresets.side(scene))
+	_cap_note.text = "%s, %.1f s. %s" % [c.name, c.duration(), c.source]
+
+
+func _on_capture_to_sequence_pressed() -> void:
+	var c := captures.capture
+	if c == null:
+		return
+	captures.seek(captures.time)   # restages, if the scene was given to something else
+	captures.playing = false
+	var m := c.moments()
+	var dirs := [ProjectSettings.globalize_path(POSES_DIR), ProjectSettings.globalize_path(SEQUENCES_DIR)]
+	var result: Dictionary = await c.to_sequence(scene, grips, c.name, m["times"], m["labels"], dirs[0], dirs[1])
+	if result.has("exists") and await _confirm_overwrite(str(result["exists"][0]), "%d files" % result["exists"].size()):
+		result = await c.to_sequence(scene, grips, c.name, m["times"], m["labels"], dirs[0], dirs[1], true)
+	if result.has("error"):
+		_cap_note.text = str(result["error"])
+		return
+	_sequence = result["sequence"]
+	_sequence_path = Sequence.sequence_path(SEQUENCES_DIR, _sequence.name)
+	_seq_name.text = _sequence.name
+	_refresh_poses()
+	_refresh_sequence_files()
+	_refresh_sequence()
+	_reload_player()
+	_cap_note.text = "%d poses and the sequence %s: change them below, the capture stays as filmed" % [result["poses"].size(), _sequence.name]
 
 
 func _on_import_draft_pressed() -> void:
@@ -1015,6 +1143,9 @@ func _import_draft(path: String) -> void:
 	set_export_status("Importing %s…" % path.get_file())
 	var result: Dictionary = await PoseImport.import_draft(path, scene, grips, controller, camera,
 		ProjectSettings.globalize_path(POSES_DIR), ProjectSettings.globalize_path(SEQUENCES_DIR))
+	if result.has("exists") and await _confirm_overwrite(str(result["exists"][0]), "%d files" % result["exists"].size()):
+		result = await PoseImport.import_draft(path, scene, grips, controller, camera,
+			ProjectSettings.globalize_path(POSES_DIR), ProjectSettings.globalize_path(SEQUENCES_DIR), true)
 	if result.has("error"):
 		set_export_status(str(result["error"]))
 		return
@@ -1022,6 +1153,8 @@ func _import_draft(path: String) -> void:
 	_refresh_sequence_files()
 	_refresh_characters()
 	_sequence = result["sequence"]
+	_sequence_path = Sequence.sequence_path(SEQUENCES_DIR, _sequence.name)
+	_seq_name.text = _sequence.name
 	_refresh_sequence()
 	_reload_player()
 	var lines := PackedStringArray(["Imported %d poses and the sequence \"%s\". A draft: correct every pose." % [result["poses"].size(), result["sequence"].name]])
@@ -1094,6 +1227,7 @@ func _on_new_sequence_pressed() -> void:
 		name = "Teknik"
 		_seq_name.text = name
 	_sequence = Sequence.new_default(name)
+	_sequence_path = ""
 	_refresh_sequence()
 	_reload_player()
 
@@ -1192,15 +1326,28 @@ func _refresh_sequence_files() -> void:
 			_seq_files.add_item(f.get_basename())
 
 
-func _on_save_sequence_pressed() -> void:
+## True when the sequence is on disk as it is here.
+func _on_save_sequence_pressed() -> bool:
 	if _sequence == null:
-		return
-	_sequence.name = _seq_name.text.strip_edges() if _seq_name.text.strip_edges() != "" else _sequence.name
+		return false
+	var name := _seq_name.text.strip_edges()
+	if name == "":
+		set_export_status("Give the sequence a name before saving it.")
+		return false
+	var seq := _sequence
+	seq.name = name
+	var path := Sequence.sequence_path(SEQUENCES_DIR, name)
+	# Saving again what was opened is what Save is for; landing on another sequence is not.
+	if path != _sequence_path and not await _confirm_overwrite(path, "sequence"):
+		return false
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SEQUENCES_DIR))
-	var err := _sequence.save(Sequence.sequence_path(SEQUENCES_DIR, _sequence.name))
+	var err := seq.save(path)
 	if err != OK:
 		push_error("Could not save sequence: %s" % error_string(err))
+	elif seq == _sequence:
+		_sequence_path = path
 	_refresh_sequence_files()
+	return err == OK
 
 
 func _on_load_sequence_pressed() -> void:
@@ -1211,6 +1358,7 @@ func _on_load_sequence_pressed() -> void:
 	if seq == null:
 		return
 	_sequence = seq
+	_sequence_path = SEQUENCES_DIR.path_join(_seq_files.get_item_text(sel[0]) + ".json")
 	_seq_name.text = seq.name
 	_refresh_sequence()
 	_reload_player()
@@ -1262,6 +1410,9 @@ func _on_duplicate_character_pressed() -> void:
 	var rig := scene.add_character(scene.next_free_id(src.role.to_lower()), src.display_name + " copy", src.role)
 	rig.position = src.position + Vector3(0.6, 0, 0)
 	rig.rotation = src.rotation
+	rig.set_appearance(src.appearance.duplicate())
+	rig.set_gi_visible(src.gi_visible)
+	rig.set_hakama_visible(src.hakama_visible)
 	controller.copy_pose(src, rig)
 	controller.select(rig, "")
 
@@ -1287,6 +1438,7 @@ func _on_remove_character_pressed() -> void:
 		await dialog.visibility_changed
 		if dialog.visible:
 			await dialog.visibility_changed
+		await get_tree().process_frame   # `confirmed` is emitted after the dialog has hidden itself
 		dialog.queue_free()
 		if not box["ok"]:
 			return

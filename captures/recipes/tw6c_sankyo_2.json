@@ -1,0 +1,12 @@
+{
+ "name": "Tsuzukiwaza 6: ushirodori sankyo, pair 3",
+ "source": "a private film, not for publication",
+ "clip": "tw6c.mp4",
+ "start": 12.0, "end": 16.0, "fps": 10,
+ "people": [[613, 335], [853, 441]],
+ "uke_hakama": true,
+ "by": "pair 3",
+ "attack": "ushirodori", "technique": "sankyo",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye; second side of two"
+}

@@ -45,15 +45,21 @@ own frame; turns are positive toward the figure's **left** (counter-clockwise fr
 
 ## From a video
 
-`docs/video-to-technique.md`. In short: `tools/video_frames.sh clip.mp4 OUT 2` and read the
-sheets; pick a repetition and read it at 6 fps; write the script with a `ref` time per phase;
-`REF_VIDEO=clip.mp4 tools/technique.sh … --no-video` and compare
-`compare_with_video.png`. Keep uploaded clips out of the repository.
+`docs/video-capture.md`: the clip's movement itself, frame by frame. Write `captures/recipes/<slug>.json`,
+run `python3 tools/capture.py <recipe> --track` in the background (about 7 s a frame), **look at the outlines**
+(`captures/build/<slug>.track.jpg`: usually right; a wrong stretch needs one box by hand, `at`, read off the sheet's own scale),
+then run it without `--track` in the background (6–12 s per person and frame on CPU, and 10 more for the hands) and look at `<slug>.overlay.jpg` and `<slug>.hands.jpg`.
+`python3 tools/recognize.py captures/<slug>.json` says which attack and technique it looks like; a recipe that names
+its `attack` and `technique` teaches it (`docs/recognition.md`).
+`GODOT=… python3 tools/gallery.py` shows it in 3D beside the clip.
+
+To write a clean script after a clip instead: `docs/video-to-technique.md`. Keep clips out of the repository.
 
 ## Tests
 
 Test what you changed, not everything: run the test files and checks that cover the code you
-touched, alone — `$GODOT --headless -s tests/<name>.gd` (seconds to a few minutes), and
+touched, alone — `$GODOT --headless -s tests/<name>.gd` (seconds to a few minutes),
+`python3 tests/test_mocap.py` for `tools/mocap`, and
 `MOTION_SEQ=<slug>` / `FLOOR_SEQ=<slug>` to check one sequence. The full
 `GODOT=$GODOT tests/run.sh` takes about an hour on the agent machines (`RENDER_ACCEPTANCE=0`
 halves it); run it only when asked. Rendered stills are compared with `tests/golden/`; refresh deliberately

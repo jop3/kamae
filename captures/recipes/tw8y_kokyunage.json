@@ -1,0 +1,14 @@
+{
+ "name": "Tsuzukiwaza 8: yokomenuchi kokyunage, first teacher",
+ "source": "a private film, not for publication",
+ "clip": "tw8y.mp4",
+ "start": 47.4, "end": 51.0, "fps": 10,
+ "people": [[272, 195], [590, 210]],
+ "at": ["50.4 uke 136,125,293,392", "50.4 tori 252,68,395,375", "50.8 uke 72,135,300,312", "50.8 tori 262,58,446,378", "51.0 uke 113,165,300,353", "51.0 tori 280,83,430,378"],
+ "film_tilt": 4,
+ "uke_hakama": true,
+ "by": "teacher 1",
+ "attack": "yokomenuchi", "technique": "kokyunage",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye; one side of two"
+}

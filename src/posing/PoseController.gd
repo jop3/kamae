@@ -95,8 +95,18 @@ func _raycast_area(mouse: Vector2, layer: int) -> Node:
 	var q := PhysicsRayQueryParameters3D.create(from, to, layer)
 	q.collide_with_areas = true
 	q.collide_with_bodies = false
-	var hit := space.intersect_ray(q)
-	return hit["collider"] if not hit.is_empty() else null
+	# Areas are hit whether or not they are drawn: a hidden figure does not take the click from the
+	# one behind it.
+	for i in 256:
+		var hit := space.intersect_ray(q)
+		if hit.is_empty():
+			return null
+		var area: Node = hit["collider"]
+		var rig := scene.get_character(area.get_meta("character_id", "")) if area.has_meta("character_id") else null
+		if rig == null or rig.visible:
+			return area
+		q.exclude = q.exclude + [hit["rid"]]
+	return null
 
 
 func _place_gizmo() -> void:
@@ -109,6 +119,11 @@ func _place_gizmo() -> void:
 
 func _input(event: InputEvent) -> void:
 	if camera == null:
+		return
+	# This runs before the panel sees the event: what is meant for the panel is left to it.
+	if event is InputEventMouseButton and event.pressed and get_viewport().gui_get_hovered_control() != null:
+		return
+	if event is InputEventKey and (get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit):
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
@@ -314,10 +329,9 @@ func get_joint_angles(rig: CharacterRig, bone_name: String) -> Dictionary:
 func reset_bone(rig: CharacterRig, bone_name: String) -> void:
 	var sk := rig.skeleton
 	var idx := sk.find_bone(bone_name)
-	var old_q := sk.get_bone_pose_rotation(idx)
-	var rest_q := sk.get_bone_rest(idx).basis.get_rotation_quaternion()
-	set_bone_rotation(rig, bone_name, rest_q)
-	commit_bone_rotation(rig, bone_name, old_q, rest_q)
+	var edit := begin_bone_edit(rig, bone_name)
+	set_bone_rotation(rig, bone_name, sk.get_bone_rest(idx).basis.get_rotation_quaternion())
+	commit_bone_edit(rig, bone_name, edit)
 
 
 # ---------------------------------------------------------------- root placement
@@ -603,7 +617,10 @@ func _mirror_snapshot(rig: CharacterRig, snap: Dictionary) -> Dictionary:
 	for key in snap["limbs"]:
 		var entry: Dictionary = snap["limbs"][key]
 		var t: Transform3D = entry["target"]
-		var mt := Transform3D((mirror * t.basis * mirror).orthonormalized(), mirror * t.origin)
+		# As the bones above: hands and feet are not quite mirror images of each other at rest.
+		var g_from: Basis = sk.get_bone_global_rest(sk.find_bone(rig.limbs[key].end_bone)).basis
+		var g_to: Basis = sk.get_bone_global_rest(sk.find_bone(rig.limbs[_mirror_name(key)].end_bone)).basis
+		var mt := Transform3D((mirror * t.basis * g_from.inverse() * mirror * g_to).orthonormalized(), mirror * t.origin)
 		limbs[_mirror_name(key)] = {"mode": entry["mode"], "target": mt, "pole": mirror * entry["pole"], "orient": entry["orient"]}
 	var fingers := {}
 	for side in snap["fingers"]:

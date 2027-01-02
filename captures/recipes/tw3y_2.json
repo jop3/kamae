@@ -1,0 +1,13 @@
+{
+ "name": "morotedori, first teacher, 2",
+ "source": "a private film, not for publication",
+ "clip": "tw3y.mp4",
+ "start": 24.2, "end": 25.7, "fps": 10,
+ "people": [[384, 182], [196, 240]],
+ "film_tilt": 4.5,
+ "uke_hakama": true,
+ "by": "teacher 1",
+ "attack": "morotedori",
+ "hands": false,
+ "note": "only the attack; its name is the title of the series"
+}

@@ -14,7 +14,8 @@ where the work stands, how to run it, and what the next session should pick up.
 | … | one branch per session since; each session's section below names what it did | merged |
 | `claude/continuing-work-g2k02k` | the fist rule in every search, every weapon hold clear (2026-09-16 below) | PR #10 merged |
 | `claude/handoff-check-wxx58t` | the fit keeps a hand's hold, fists close on the shaft (2026-09-16, afternoon and evening) | merged into the next branch on 2026-10-31 |
-| `claude/aikido-technique-animation-ttq5iv` | realistic people, the hakama, technique scripts, techniques from video, falls on the mat (2026-10-31 below) | this branch |
+| `claude/aikido-technique-animation-ttq5iv` | realistic people, the hakama, technique scripts, techniques from video, falls on the mat (2026-10-31 below) | PR #14 merged |
+| `claude/loving-curie-uqvxyx` | movements captured from video frame by frame, a dozen bugs fixed (2026-12-29 below) | this branch |
 
 Milestones done: **M0** project and character, **M1** click-to-select FK posing with a gizmo and PNG
 export, **M2** IK arms and legs with finger curls, **M3** grip attachments. Next up is **M3W**
@@ -1770,3 +1771,70 @@ most 3.1 cm deep (yokomenuchi shihonage 38, ushiro ryotedori kotegaeshi 12, shom
 tenkan kokyunage 1 — was 11). On the committed library `check_motion`, `check_floor`, `test_m5`
 and `check_smooth` pass with nothing added to `OUTSTANDING`. The library page (gallery, with the
 3D view) was regenerated and published; the figures' files did not change.
+
+## 2026-12-29: movements from video, frame by frame
+
+The aim is many clips in the tool, as filmed. A script written after a clip cannot get there: the motion
+between its phases is made up. So a clip is now captured (`docs/video-capture.md`): `tools/capture.py` runs a
+recipe, `tools/mocap/` does the work, `Capture.gd`/`CapturePlayer.gd` show it, the gallery's 3D view lays it over the clip.
+
+What is known of how good it is, from `captures/recipes/iriminage.json` (a dark, 640-pixel clip, Uke hidden behind Tori
+through the fall):
+
+- Tori lies on the picture to 1.2 % of body height (median), Uke to 2.6 %. That is against the body model's own reading of
+  each frame, not against measured truth; nothing here has been compared with a marker or multi-camera capture.
+- Uke's fall, 2.2–3.4 s, was wrong in detail, and took 17 boxes by hand; see 2026-12-30.
+
+`captures/recipes/suwariwaza.json` (sharp, both kneeling, nobody hidden) needed no box by hand and its poses look right,
+grips included, but with nobody standing the camera's tilt is a guess (`tilt` in the recipe overrules it), and the body
+model misjudges a crouched person's size by about 10 %, so Uke lies several % of body height off the picture.
+
+Next, in order of worth: the mat's tilt from its own edges in the picture; two cameras of the same technique solved together, which
+would also settle depth; a jo or bokken as a line fitted between the hands (open-gym-tracker's `bar_tracker.py` finds a
+barbell by its ridge, the same idea); finding cuts in a long clip and making a recipe for each.
+
+Captures (`captures/*.json`) are derived from other people's clips and ignored by git: check the licence, then `git add -f` one to commit it.
+
+## 2026-12-30: who is where, by outline; and names for movements
+
+A capture jumped to Tori, or to people behind, when Uke was hidden. Now each person's outline is followed through time
+(SAM 2.1 with memory), the one in front is painted out for the other, positions on the mat decide between people who look
+alike, doubtful frames are read up to three times, and the chain that moves like a body is kept
+(`docs/video-capture.md`, "How it works"). Measured by the finished figures against the outlines, drawn from the clip's camera:
+
+| `iriminage.json` | before, 17 boxes by hand | now, none |
+|---|---|---|
+| Uke: visible body that lies on the person, whole clip | 70 % | 78 % |
+| the same, the fall (2.0–4.4 s) | 53 % | 72 % |
+| Uke: person covered by the body, the fall | 50 % | 75 % |
+| Tori, both measures | 92 %, 82 % | the same |
+
+The hakama is wider than the figure, so 100 % is not to be had, and the outlines are the same network's that steers the
+capture: they are not measured truth. `suwariwaza.json` came out the same or a point or three better. What is still wrong in
+`iriminage`: at 0.80–1.04 s Uke is behind Tori and guessed at, at 2.0 s the legs are lifted too soon, and at 3.3–3.4 s Uke is nearly all hidden.
+How far apart the two are in depth at the start has not been checked against anything.
+
+`tools/recognize.py` names a capture's attack and technique (`docs/recognition.md`). The machinery works and the examples
+are missing: it does not know the iriminage film.
+
+**Hands** (same day). Whole hands lay up to a hand's length from where they were filmed, because the body was laid over its picture as a whole;
+`solve.reach` now brings each wrist to where it was seen. `hands.py` reads every hand again close up. Fingertips of the finished
+figure against MediaPipe's, in % of a hand's length, mean (median), over the hands MediaPipe finds itself:
+
+| | before | wrist where it was seen | and the hand network |
+|---|---|---|---|
+| `grabs.json` (a wrist held and led, 69 hands) | 41 (30) | 38 (28) | 30 (23) |
+| `suwariwaza.json` (75 hands) | 44 (33) | 28 (23) | 26 (23) |
+
+So the hand network helps where hands are large, and barely in `suwariwaza`. In a tight grip both people's hand is often read as the same one and
+turned down: in `grabs`, Tori's holding hand was believed in 5 frames of 23. MediaPipe is another guess, not truth.
+Worth doing next for hands: close the fingers round what the solve already knows is held (`links`), as the grips in the tool do.
+
+**Weapons** (2026-12-30). `weapons.py` finds the bokken and jo in the picture, `held.py` puts them in space with both hands on them. Tried on two clips of 3.6 s
+(480 lines, side on, plain wall): `tw28.json` (bokken against bokken, two crossings) and `tw25.json` (jo against bokken). The stick was seen in 34 and 42 of 46 frames, and in 44 and 46;
+in `tw28` it lies 1–2 degrees (median) from the line seen. The palms are within 1 cm of a bokken (3 cm for a moment) and 4 cm of a jo. The wrists bend 11–33 degrees (median), but in `tw28`
+the left one still goes past 80 for moments. The tool's own default hold of a bokken (`roll` 45) made these arms bend their wrists by 60, so captures hold it more from the sides (100);
+worth looking at whether the tool should too. A jo can pass through a hakama: nothing keeps them apart.
+
+Next, in order of worth: named films, five to ten a technique, by different people; finding cuts in a long clip and making a
+recipe for each; the mat's tilt from the picture (`people.Mat` has a horizon already); two cameras; a weapon changing hands.

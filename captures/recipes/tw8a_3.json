@@ -1,0 +1,13 @@
+{
+ "name": "yokomenuchi, a pair, 3",
+ "source": "a private film, not for publication",
+ "clip": "tw8a.mp4",
+ "start": 58.7, "end": 59.7, "fps": 10,
+ "people": [[992, 463], [729, 462]],
+ "film_tilt": -1,
+ "uke_hakama": true,
+ "by": "pair 1",
+ "attack": "yokomenuchi",
+ "hands": false,
+ "note": "only the attack; its name is the title of the series"
+}

@@ -12,6 +12,7 @@ extends Node3D
 
 var export_dir := "user://exports"
 var player: SequencePlayer
+var captures: CapturePlayer
 var movie_export: MovieExport
 
 
@@ -31,7 +32,11 @@ func _ready() -> void:
 	add_child(player)
 	player.setup(posing_scene, grip_director)
 	player.camera = camera
-	panel.setup(controller, posing_scene, grip_director, camera, player)
+	captures = CapturePlayer.new()
+	captures.name = "CapturePlayer"
+	add_child(captures)
+	captures.setup(posing_scene, grip_director, controller, camera)
+	panel.setup(controller, posing_scene, grip_director, camera, player, captures)
 	panel.export_requested.connect(_on_export_requested)
 	movie_export = MovieExport.new()
 	movie_export.name = "MovieExport"
@@ -58,7 +63,13 @@ func _ready() -> void:
 	if args.has("--render-stills"):
 		await _render_stills(args)
 		return
+	if args.has("--render-capture"):
+		await _render_capture(args)
+		return
 	if args.has("--screenshot-ui"):
+		if args.has("--capture"):
+			panel.open_capture(args[args.find("--capture") + 1])
+			captures.seek(captures.capture.duration() * 0.5)
 		# Development aid: the last drawn frame with the panel visible (exports never include it),
 		# with a joint selected so the gizmo shows too.
 		controller.select(posing_scene.get_character("tori"), "RightUpperArm")
@@ -115,7 +126,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_HOME:
 			frame_all()
 		KEY_SPACE:
-			if player and player.sequence:
+			if captures.capture and captures.on_stage():
+				if captures.playing:
+					captures.playing = false
+				else:
+					captures.play()
+			elif player and player.sequence:
 				if player.playing:
 					player.pause()
 				else:
@@ -141,7 +157,7 @@ func _on_export_requested(transparent: bool) -> void:
 ## must keep the full export size.
 static func _is_render_child() -> bool:
 	var args := OS.get_cmdline_user_args()
-	return OS.has_feature("movie") or args.has("--render-sequence") or args.has("--render-stills")
+	return OS.has_feature("movie") or args.has("--render-sequence") or args.has("--render-stills") or args.has("--render-capture")
 
 
 func _on_video_export_requested(seq: Sequence) -> void:
@@ -218,6 +234,29 @@ func _render_sequence(args: PackedStringArray) -> void:
 			next_phase += 1
 	await get_tree().process_frame
 	print("sequence rendered: %s, %.1f s" % [seq.name, seq.duration()])
+	get_tree().quit()
+
+
+## Child-process mode: films a capture (tools/mocap) under Movie Maker, from where the clip was
+## filmed (--camera clip, the default) or square on (--camera side | front).
+func _render_capture(args: PackedStringArray) -> void:
+	var c := Capture.load(args[args.find("--render-capture") + 1])
+	if c == null:
+		get_tree().quit(1)
+		return
+	posing_scene.show_handles = false
+	ui_layer.visible = false
+	gizmo.suppressed = true
+	var from: String = args[args.find("--camera") + 1] if args.has("--camera") else "clip"
+	captures.film_view = from == "clip"
+	captures.open(c)
+	if from != "clip":
+		camera.fov = CameraPresets.FOV_DEG
+		camera.apply_preset(CameraPresets.front(posing_scene) if from == "front" else CameraPresets.side(posing_scene))
+	captures.play()
+	while captures.playing:
+		await get_tree().process_frame
+	print("capture rendered: %s, %.1f s" % [c.name, c.duration()])
 	get_tree().quit()
 
 

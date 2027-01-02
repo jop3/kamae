@@ -1,0 +1,13 @@
+{
+ "name": "ushiro_ryokatadori, first teacher, 1",
+ "source": "a private film, not for publication",
+ "clip": "tw15y.mp4",
+ "start": 14.5, "end": 16.0, "fps": 10,
+ "people": [[487, 194], [208, 215]],
+ "film_tilt": 6,
+ "uke_hakama": true,
+ "by": "teacher 1",
+ "attack": "ushiro_ryokatadori",
+ "hands": false,
+ "note": "only the attack; its name is the title of the series"
+}

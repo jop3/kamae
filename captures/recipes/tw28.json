@@ -1,0 +1,11 @@
+{
+ "name": "Tsuzukiwaza 28, bokken: passing",
+ "source": "a private film, not for publication",
+ "clip": "tw28.mp4",
+ "start": 14.4, "end": 18.0, "fps": 12.5,
+ "people": [[107, 200], [385, 215]],
+ "uke_hakama": true,
+ "weapons": {"tori": "bokken", "uke": "bokken"},
+ "hands": false,
+ "note": "480 lines, side on, plain wall; at 15.5-16.5 s one is behind the other. Hands are about 20 pixels: not read"
+}

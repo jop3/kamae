@@ -1,0 +1,13 @@
+{
+ "name": "ryotedori, first teacher, 1",
+ "source": "a private film, not for publication",
+ "clip": "tw14y.mp4",
+ "start": 21.4, "end": 22.9, "fps": 10,
+ "people": [[435, 231], [266, 258]],
+ "film_tilt": 6,
+ "uke_hakama": true,
+ "by": "teacher 1",
+ "attack": "ryotedori",
+ "hands": false,
+ "note": "only the attack; its name is the title of the series"
+}

@@ -1,0 +1,12 @@
+{
+ "name": "Tsuzukiwaza 6: ushirodori zenponage, pair 3",
+ "source": "a private film, not for publication",
+ "clip": "tw6c.mp4",
+ "start": 47.2, "end": 50.0, "fps": 10,
+ "people": [[693, 330], [267, 350]],
+ "uke_hakama": true,
+ "by": "pair 3",
+ "attack": "ushirodori", "technique": "zenponage",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye; first side of two"
+}

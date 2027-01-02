@@ -1,0 +1,13 @@
+{
+ "name": "Tsuzukiwaza 4: ryotedori kokyunage, second teacher",
+ "source": "a private film, not for publication",
+ "clip": "tw4w.mp4",
+ "start": 10.4, "end": 12.0, "fps": 10,
+ "people": [[455, 225], [240, 225]],
+ "film_tilt": 0,
+ "uke_hakama": true,
+ "by": "teacher 2",
+ "attack": "ryotedori", "technique": "kokyunage",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye; one side of two"
+}

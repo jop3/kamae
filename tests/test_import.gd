@@ -19,6 +19,9 @@ func _initialize() -> void:
 	var director := GripDirector.new(); world.add_child(director); director.setup(scene, ctrl)
 	await physics_frame
 	var out := ProjectSettings.globalize_path("res://tests/out/import_test")
+	for sub in ["poses", "sequences"]:   # an import does not write over files that are there
+		for f in DirAccess.get_files_at(out.path_join(sub)):
+			DirAccess.remove_absolute(out.path_join(sub).path_join(f))
 	DirAccess.make_dir_recursive_absolute(out.path_join("poses"))
 	DirAccess.make_dir_recursive_absolute(out.path_join("sequences"))
 	var draft := ProjectSettings.globalize_path("res://imports/katatedori_tenkan.json")
@@ -30,6 +33,8 @@ func _initialize() -> void:
 	var seq: Sequence = result["sequence"]
 	check(seq.steps.size() == 3 and seq.name == "Katatedori Tenkan", "the sequence carries the technique's name and steps")
 	check(FileAccess.file_exists(result["sequence_path"]), "the sequence is saved")
+	var again: Dictionary = await PoseImport.import_draft(draft, scene, director, ctrl, null, out.path_join("poses"), out.path_join("sequences"))
+	check(again.has("error") and again.get("exists", []).size() == 4, "importing again asks before replacing the four files")
 	# The scene after the last phase: two characters, roles from the figure names.
 	var tori := scene.get_character("tori"); var uke := scene.get_character("uke1")
 	check(tori != null and uke != null and tori.role == "Tori" and uke.role == "Uke", "tori and uke exist with their roles")

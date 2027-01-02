@@ -1,0 +1,13 @@
+{
+ "name": "Tsuzukiwaza 1: katatedori ikkyo, first pair",
+ "source": "a private film, not for publication",
+ "clip": "tw1a.mp4",
+ "start": 42.2, "end": 46.8, "fps": 10,
+ "people": [[427, 230], [312, 218]],
+ "film_tilt": 6.5,
+ "uke_hakama": true,
+ "by": "teacher 1",
+ "attack": "katatedori", "technique": "ikkyo",
+ "hands": false,
+ "note": "named from the order of the techniques in the series; one side of two"
+}

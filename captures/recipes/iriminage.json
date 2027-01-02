@@ -1,0 +1,10 @@
+{
+ "name": "Iriminage",
+ "source": "Marc Bordier (Tori) and Xavier Valera (Uke), archive.org/details/AikidoTechniquesIrimiNage, CC BY-NC 2.5",
+ "clip": "iriminage.mpg",
+ "fps": 12.5,
+ "technique": "iriminage",
+ "people": [[340, 250], [270, 200]],
+ "phases": [[0, "Attack"], [0.9, "Irimi"], [1.3, "Kuzushi"], [1.9, "Kake"], [2.6, "Ukemi"], [4.5, "Rising"]],
+ "uke_hakama": true
+}

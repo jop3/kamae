@@ -1,0 +1,14 @@
+{
+ "name": "Tsuzukiwaza 1: katatedori yonkyo, second teacher",
+ "source": "a private film, not for publication",
+ "clip": "tw1w.mp4",
+ "start": 54.0, "end": 57.5, "fps": 10,
+ "people": [[415, 225], [328, 225]],
+ "at": ["55.8 uke 326,229,397,352", "56.1 uke 304,269,377,350"],
+ "film_tilt": 0,
+ "uke_hakama": true,
+ "by": "teacher 2",
+ "attack": "katatedori", "technique": "yonkyo",
+ "hands": false,
+ "note": "named from the order of the techniques in the series; one side of two; the first three techniques are done in turn, then again on the other side"
+}

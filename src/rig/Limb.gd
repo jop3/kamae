@@ -148,10 +148,8 @@ func set_orient_to_target(enabled: bool) -> void:
 
 
 func chain_length() -> float:
-	var a := skeleton.get_bone_global_rest(skeleton.find_bone(root_bone)).origin
-	var b := skeleton.get_bone_global_rest(skeleton.find_bone(middle_bone)).origin
-	var c := skeleton.get_bone_global_rest(skeleton.find_bone(end_bone)).origin
-	return a.distance_to(b) + b.distance_to(c)
+	return skeleton.get_bone_pose_position(skeleton.find_bone(middle_bone)).length() \
+		+ skeleton.get_bone_pose_position(skeleton.find_bone(end_bone)).length()
 
 
 ## How far beyond the limb's reach the target sits, in metres. 0 when reachable.

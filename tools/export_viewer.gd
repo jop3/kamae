@@ -13,6 +13,9 @@ extends SceneTree
 ## the phases and their times. Everything is what the solve put on screen (IK, grips, the
 ## blend's settling), read after it, so the viewer only has to set the bones.
 ##
+## With --capture <capture.json> <out dir> it writes only the figures of a capture (tools/mocap):
+## the capture is a motion already.
+##
 ## <out dir>/<id>.glb is the figure: its skeleton and every visible mesh on it (body, eyes, hair,
 ## gi, belt, hakama), materials as glTF PBR. Nothing of the posing machinery goes with it.
 
@@ -39,6 +42,20 @@ func _initialize() -> void:
 	director = GripDirector.new(); world.add_child(director); director.setup(scene, ctrl)
 	player = SequencePlayer.new(); world.add_child(player); player.setup(scene, director)
 	await physics_frame
+	if args[0] == "--capture":
+		var c := Capture.load(args[1])
+		if c == null:
+			quit(1)
+			return
+		DirAccess.make_dir_recursive_absolute(args[2])
+		c.stage(scene, director, ctrl)
+		for i in 4:
+			await process_frame
+		for rig in scene.characters:
+			rig.set_show_handles(false)
+			print("character: ", rig.character_id, " ", _export_character(rig, args[2].path_join(rig.character_id + ".glb")))
+		quit()
+		return
 	var seq := Sequence.load(args[0])
 	if seq == null or not player.load_sequence(seq, args[1]).is_empty():
 		push_error("cannot load %s with its poses" % args[0])

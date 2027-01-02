@@ -1,0 +1,13 @@
+{
+ "name": "Tsuzukiwaza 3: morotedori zenponage, first teacher",
+ "source": "a private film, not for publication",
+ "clip": "tw3y.mp4",
+ "start": 32.6, "end": 35.0, "fps": 10,
+ "people": [[320, 150], [95, 180]],
+ "film_tilt": 4.5,
+ "uke_hakama": true,
+ "by": "teacher 1",
+ "attack": "morotedori", "technique": "zenponage",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye in two films; one side of two"
+}

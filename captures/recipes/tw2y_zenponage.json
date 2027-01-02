@@ -1,0 +1,13 @@
+{
+ "name": "Tsuzukiwaza 2: ushiro_katatedori zenponage, first teacher",
+ "source": "a private film, not for publication",
+ "clip": "tw2y.mp4",
+ "start": 28.0, "end": 31.4, "fps": 10,
+ "people": [[182, 160], [445, 170]],
+ "film_tilt": 5.5,
+ "uke_hakama": true,
+ "by": "teacher 1",
+ "attack": "ushiro_katatedori", "technique": "zenponage",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye in two films; one side of two; the first three techniques are done in turn, then again on the other side"
+}

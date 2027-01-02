@@ -1,0 +1,13 @@
+{
+ "name": "ryokatadori, second teacher, 5",
+ "source": "a private film, not for publication",
+ "clip": "tw5w.mp4",
+ "start": 46.6, "end": 47.5, "fps": 10,
+ "people": [[486, 235], [292, 226]],
+ "film_tilt": 0.5,
+ "uke_hakama": true,
+ "by": "teacher 2",
+ "attack": "ryokatadori",
+ "hands": false,
+ "note": "only the attack; its name is the title of the film"
+}

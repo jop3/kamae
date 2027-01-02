@@ -103,6 +103,9 @@ func run(script: Dictionary, out_dir: String) -> Dictionary:
 		if not phase.get("save", true):
 			continue
 		var pose_name := "%s %s" % [name, phase_name]
+		if seq.steps.any(func(s: Dictionary) -> bool: return s["pose"] == PoseFile.slugify(pose_name)):
+			report["errors"].append("two phases are called %s: the second would overwrite the first" % phase_name)
+			continue
 		await _save_pose(poses_dir, pose_name, phase.get("allow_short", false))
 		seq.steps.append({"pose": PoseFile.slugify(pose_name),
 			"transition": 0.0 if seq.steps.is_empty() else float(phase.get("transition", 0.7)),
@@ -120,6 +123,9 @@ func run(script: Dictionary, out_dir: String) -> Dictionary:
 ## Runs one move. A move is a dictionary whose first recognised key is its verb.
 func do_move(m: Dictionary) -> void:
 	if m.has("attack"):
+		if Attacks.entry(m["attack"]).is_empty():
+			report["errors"].append("there is no attack \"%s\" (data/attacks.json has: %s)" % [m["attack"], ", ".join(Attacks.keys())])
+			return
 		var res: Dictionary = await Attacks.stage(st, m["attack"], {"mirror": m.get("mirror", false)})
 		var uke := _rig(m.get("uke", "uke1"))
 		if uke:

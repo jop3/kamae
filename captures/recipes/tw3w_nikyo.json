@@ -1,0 +1,13 @@
+{
+ "name": "Tsuzukiwaza 3: morotedori nikyo, second teacher",
+ "source": "a private film, not for publication",
+ "clip": "tw3w.mp4",
+ "start": 38.3, "end": 41.0, "fps": 10,
+ "people": [[403, 210], [325, 215]],
+ "film_tilt": -0.5,
+ "uke_hakama": true,
+ "by": "teacher 2",
+ "attack": "morotedori", "technique": "nikyo",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye in two films; one side of two"
+}

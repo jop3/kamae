@@ -1,0 +1,14 @@
+{
+ "name": "Tsuzukiwaza 1: katatedori yonkyo, second pair",
+ "source": "a private film, not for publication",
+ "clip": "tw1b.mp4",
+ "start": 53.8, "end": 58.8, "fps": 10,
+ "people": [[549, 370], [860, 381]],
+ "uke_height": 0.96,
+ "tilt": 1,
+ "uke_hakama": true,
+ "by": "pair 1",
+ "attack": "katatedori", "technique": "yonkyo",
+ "hands": true,
+ "note": "named from the order of the techniques in the series; one side of two"
+}

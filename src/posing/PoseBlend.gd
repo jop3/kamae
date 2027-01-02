@@ -117,10 +117,30 @@ static func ensure_entities(scene: PosingScene, poses: Array) -> void:
 				var rig := scene.add_character(c["id"], c.get("name", c["id"]), c.get("role", "Other"))
 				if c.has("skin_color"):
 					rig.set_skin_color(Color.html(c["skin_color"]))
+				PoseFile.dress(rig, c)
 		for wd in pose.get("weapons", []):
 			if scene.get_weapon(wd["id"]) == null:
 				var w := scene.add_weapon(wd["id"], wd.get("type", "bokken"))
 				w.apply_dict(wd)
+
+
+## Takes away figures and weapons that none of `poses` knows: what the scene held before this
+## sequence is not part of it, and would be saved into its poses.
+static func remove_strangers(scene: PosingScene, poses: Array) -> void:
+	var known := {}
+	for pose in poses:
+		for c in pose.get("characters", []):
+			known[c["id"]] = true
+		for w in pose.get("weapons", []):
+			known[w["id"]] = true
+	if known.is_empty():
+		return
+	for w in scene.weapons.duplicate():
+		if not known.has(w.weapon_id):
+			scene.remove_weapon(w.weapon_id)
+	for rig in scene.characters.duplicate():
+		if not known.has(rig.character_id):
+			scene.remove_character(rig.character_id)
 
 
 ## The figures in an order where whoever is gripped is blended before whoever grips them, so a

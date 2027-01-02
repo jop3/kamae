@@ -43,8 +43,9 @@ const FIGURE_SPACING := 0.9
 
 ## Imports `path`, writing "<technique> <phase>" poses into `poses_dir` and the sequence into
 ## `sequences_dir`. Returns {"sequence": Sequence, "poses": [paths], "notes": [strings]}.
-## A coroutine: the skeletons need frames between steps.
-static func import_draft(path: String, scene: PosingScene, director: GripDirector, controller: PoseController, camera, poses_dir: String, sequences_dir: String) -> Dictionary:
+## Files of those names that exist already are an error unless `overwrite`, before anything in the
+## scene is touched: {"error", "exists": [paths]}. A coroutine: the skeletons need frames between steps.
+static func import_draft(path: String, scene: PosingScene, director: GripDirector, controller: PoseController, camera, poses_dir: String, sequences_dir: String, overwrite := false) -> Dictionary:
 	var notes: Array[String] = []
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
@@ -60,6 +61,15 @@ static func import_draft(path: String, scene: PosingScene, director: GripDirecto
 	var figure_names: Array = first.get("figures", {}).keys()
 	if figure_names.is_empty():
 		return {"error": "no figures in %s" % path}
+	var existing: Array[String] = []
+	for i in data["sequence"].size():
+		var target := PoseFile.pose_path(poses_dir, "%s %s" % [technique, _phase_name(data["sequence"][i], i)])
+		if FileAccess.file_exists(target):
+			existing.append(target)
+	if FileAccess.file_exists(Sequence.sequence_path(sequences_dir, technique)):
+		existing.append(Sequence.sequence_path(sequences_dir, technique))
+	if not existing.is_empty() and not overwrite:
+		return {"error": "%d files of %s exist already (first: %s)" % [existing.size(), technique, existing[0].get_file()], "exists": existing}
 	if director:
 		director.clear()
 	if controller:
@@ -93,7 +103,7 @@ static func import_draft(path: String, scene: PosingScene, director: GripDirecto
 	var poses: Array[String] = []
 	for step_index in data["sequence"].size():
 		var step: Dictionary = data["sequence"][step_index]
-		var phase: String = str(step.get("phase", step.get("pose_name", "Pose %d" % (step_index + 1))))
+		var phase: String = _phase_name(step, step_index)
 		var figures: Dictionary = step.get("figures", {})
 		for fname in figures:
 			var rig := scene.get_character(ids.get(fname, ""))
@@ -130,6 +140,10 @@ static func import_draft(path: String, scene: PosingScene, director: GripDirecto
 		if data.has(key):
 			notes.append("%s: %s" % [key, str(data[key])])
 	return {"sequence": seq, "sequence_path": seq_path, "poses": poses, "notes": notes}
+
+
+static func _phase_name(step: Dictionary, index: int) -> String:
+	return str(step.get("phase", step.get("pose_name", "Pose %d" % (index + 1))))
 
 
 static func _settle(tree: SceneTree, frames: int) -> void:

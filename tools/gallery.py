@@ -5,6 +5,9 @@ a script was built against a clip). Run after tools/technique.sh has built the t
 
     python3 tools/gallery.py            # -> techniques/build/gallery/
 
+Captures (captures/*.json, from tools/capture.sh) come first, played in 3D beside their own clip
+when the clip is at hand (captures/clips/, or CAPTURE_CLIPS=dir); they need GODOT for the figures.
+
 The page is self-contained (relative links only), so it opens from disk or can be published as is.
 Needs ffmpeg for the posters and the smaller contact sheets.
 """
@@ -21,6 +24,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TECH = os.path.join(ROOT, "techniques")
 BUILD = os.path.join(TECH, "build")
 OUT = os.environ.get("GALLERY_OUT") or os.path.join(BUILD, "gallery")
+CAPTURES = os.environ.get("CAPTURES_DIR") or os.path.join(ROOT, "captures")
+CLIPS = os.environ.get("CAPTURE_CLIPS") or os.path.join(CAPTURES, "clips")
 ONLY = [x for x in os.environ.get("GALLERY_ONLY", "").split(",") if x]   # slugs, for a trial page
 ATTACKS = json.load(open(os.path.join(ROOT, "data", "attacks.json")))["attacks"]
 
@@ -93,6 +98,72 @@ def collect():
     return [it for it in items if it["ukemi"]] + [it for it in items if not it["ukemi"]]
 
 
+def collect_captures():
+    out = []
+    for name in sorted(os.listdir(CAPTURES)) if os.path.isdir(CAPTURES) else []:
+        s = name[:-5]
+        if not name.endswith(".json") or (ONLY and s not in ONLY):
+            continue
+        d = json.load(open(os.path.join(CAPTURES, name)))
+        if d.get("kind") != "capture":
+            continue
+        clip = os.path.join(CLIPS, d["clip"]["file"])
+        out.append({"slug": "capture_" + s, "file": name, "data": d, "clip": clip if d["clip"]["file"] and os.path.exists(clip) else None})
+    return out
+
+
+def build_captures(captures):
+    media = os.path.join(OUT, "media")
+    os.makedirs(media, exist_ok=True)
+    for it in captures:
+        d, s = it["data"], it["slug"]
+        work = os.path.join(BUILD, s)
+        figures = [os.path.join(work, cid + ".glb") for cid in d["characters"]]
+        newest = max(os.path.getmtime(os.path.join(CAPTURES, it["file"])), os.path.getmtime(os.path.join(ROOT, "tools", "export_viewer.gd")))
+        if any(not os.path.exists(f) or os.path.getmtime(f) < newest for f in figures):
+            subprocess.run([os.environ.get("GODOT", "godot"), "--headless", "--path", ROOT, "-s", "tools/export_viewer.gd", "--",
+                            "--capture", os.path.join(CAPTURES, it["file"]), work], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=300)
+        it["figures"] = {cid: figure_file(cid, f, media) for cid, f in zip(d["characters"], figures)}
+        with open(os.path.join(media, s + ".motion.json"), "w") as f:
+            json.dump(d, f, separators=(",", ":"))
+        if it["clip"]:   # the part that was captured, small, with a keyframe often enough to scrub
+            ffmpeg("-ss", str(d["clip"]["start"]), "-i", it["clip"], "-t", str(d["duration"] + 0.05), "-an", "-vf",
+                   "scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23", "-g", "5",
+                   "-movflags", "+faststart", os.path.join(media, s + ".mp4"))
+
+
+def capture_cards(captures):
+    e = html.escape
+    cards = ['<h2 class="section" id="captures">From video</h2>'] if captures else []
+    for it in captures:
+        d, s = it["data"], it["slug"]
+        q = d.get("quality", {})
+        phases = "".join(f'<li><button type="button" class="phase" data-t="{p["t"]:.2f}"><span class="num">{i + 1}</span>'
+                         f'<span class="pname">{e(p["pose"])}</span><span class="pt">{p["t"]:.1f}s</span></button></li>'
+                         for i, p in enumerate(d["phases"]))
+        people = [q[c] for c in d["characters"] if c in q]
+        off = "; ".join(f'{"Tori" if c == "tori" else "Uke"} lies within {q[c]["overlay_error_pct_of_height"]:.1f}% of their height of the picture (median)'
+                        for c in d["characters"] if c in q)
+        guessed = sum(p.get("frames_guessed", 0) for p in people)
+        known = off + (f"; {guessed} person-frames are guessed, one being hidden" if guessed else "")
+        clip = f'media/{s}.mp4' if it["clip"] else ""
+        cards.append(f'''
+<article class="tech" id="{s}">
+  <div class="media" data-slug="{s}" data-figures='{e(json.dumps(it["figures"]))}' data-clip="{clip}">
+    <video id="v-{s}" {f'src="{clip}"' if clip else ""} controls muted playsinline preload="metadata"></video>
+    <div class="modes" role="group" aria-label="How to watch"><button type="button" class="mode on" data-mode="film">Clip</button><button type="button" class="mode" data-mode="3d">3D — turn, zoom, slow</button></div>
+  </div>
+  <div class="text">
+    <p class="attack">captured from video</p>
+    <h2>{e(d["name"])}</h2>
+    <ol class="phases" data-video="v-{s}">{phases}</ol>
+    <p class="known"><span>How true</span> {e(known)}</p>
+    <p class="meta"><code>captures/{e(it["file"])}</code> · {d["duration"]:.1f} s{(" · " + e(d["source"])) if d.get("source") else ""}</p>
+  </div>
+</article>''')
+    return "".join(cards)
+
+
 def build_media(items):
     media = os.path.join(OUT, "media")
     os.makedirs(media, exist_ok=True)
@@ -110,10 +181,24 @@ def build_media(items):
 FIGURES = {}   # md5 of a slimmed figure -> its file name under media/
 
 
+def figure_file(cid, glb, media):
+    """A figure's model under media/, one file for all that look the same."""
+    import hashlib
+    slim = glb[:-4] + ".slim.glb"
+    subprocess.run([sys.executable, os.path.join(ROOT, "tools", "slim_glb.py"), glb, slim], check=True)
+    digest = hashlib.md5(open(slim, "rb").read()).hexdigest()
+    if digest not in FIGURES:
+        base = cid if cid not in [n.split(".")[0] for n in FIGURES.values()] else f"{cid}_{digest[:8]}"
+        FIGURES[digest] = base + ".gltf.json"
+        # glTF as JSON with its textures beside it: the published page serves no binary models.
+        subprocess.run([sys.executable, os.path.join(ROOT, "tools", "slim_glb.py"), "--gltf", slim,
+                        os.path.join(media, base + ".gltf.json"), base + "_tex"], check=True)
+    return FIGURES[digest]
+
+
 def build_viewer_media(it, media):
     """The 3D viewer's files (tools/export_viewer.gd): the motion, and the figures, one file for
     every figure that looks the same in every technique (Tori in hakama, Uke in gi)."""
-    import hashlib
     s, v = it["slug"], it["viewer"]
     meta_path = os.path.join(v, s + ".motion.json")
     it["figures"] = None
@@ -125,16 +210,7 @@ def build_viewer_media(it, media):
         glb = os.path.join(v, cid + ".glb")
         if not os.path.exists(glb):
             return
-        slim = os.path.join(v, cid + ".slim.glb")
-        subprocess.run([sys.executable, os.path.join(ROOT, "tools", "slim_glb.py"), glb, slim], check=True)
-        digest = hashlib.md5(open(slim, "rb").read()).hexdigest()
-        if digest not in FIGURES:
-            base = cid if cid not in [n.split(".")[0] for n in FIGURES.values()] else f"{cid}_{digest[:8]}"
-            FIGURES[digest] = base + ".gltf.json"
-            # glTF as JSON with its textures beside it: the published page serves no binary models.
-            subprocess.run([sys.executable, os.path.join(ROOT, "tools", "slim_glb.py"), "--gltf", slim,
-                            os.path.join(media, base + ".gltf.json"), base + "_tex"], check=True)
-        figures[cid] = FIGURES[digest]
+        figures[cid] = figure_file(cid, glb, media)
     # The motion goes in the JSON too, base64, for the same reason.
     import base64
     meta["data"] = base64.b64encode(open(os.path.join(v, s + ".motion.bin"), "rb").read()).decode()
@@ -143,7 +219,7 @@ def build_viewer_media(it, media):
     it["figures"] = figures
 
 
-def page(items):
+def page(items, captures=()):
     e = html.escape
     cards = []
     for n, it in enumerate(items):
@@ -184,11 +260,16 @@ def page(items):
     </details>
   </div>
 </article>''')
-    index = "".join(f'<li><a href="#{it["slug"]}">{e(it["script"]["name"])}</a></li>' for it in items)
+    index = "".join(f'<li><a href="#{it["slug"]}">{e(it["data"]["name"])} (video)</a></li>' for it in captures) + "".join(f'<li><a href="#{it["slug"]}">{e(it["script"]["name"])}</a></li>' for it in items)
     falls = sum(1 for it in items if it["ukemi"])
     count = f"{len(items) - falls} techniques" + (f" · {falls} ukemi" if falls else "")
+    if captures:
+        count = f"{len(captures)} from video" + (" · " + count if items else "")
+    cards.insert(0, capture_cards(captures))
     viewer = open(os.path.join(ROOT, "tools", "viewer.js")).read()
-    return (TEMPLATE.replace("{{COUNT}}", count).replace("{{INDEX}}", index).replace("{{CARDS}}", "".join(cards))
+    about = ("<p>Those from video move as the people in the clip did, frame by frame. In 3D, look from the clip's own camera "
+             "with the clip laid over the figures, or from anywhere else.</p>\n    ") if captures else ""
+    return (TEMPLATE.replace("{{COUNT}}", count).replace("{{ABOUT_CAPTURES}}", about).replace("{{INDEX}}", index).replace("{{CARDS}}", "".join(cards))
             .replace("{{VIEWER_JS}}", viewer))
 
 
@@ -266,6 +347,9 @@ details summary:focus-visible { outline: 2px solid var(--accent); outline-offset
 .stage .phase-label { position: absolute; left: 10px; top: 8px; font: 700 18px/1.2 var(--display); color: #1b2130;
   background: rgba(255,255,255,.7); padding: 2px 8px; border-radius: 3px; pointer-events: none; }
 .stage .phase-label:empty { display: none; }
+.stage .clip { position: absolute; left: 0; bottom: 0; pointer-events: none; display: none; background: #000; object-fit: fill; }
+.stage .clip[data-mode="corner"] { display: block; left: 8px; bottom: 8px; border-radius: 3px; box-shadow: 0 1px 6px rgba(0,0,0,.4); }
+.stage .clip[data-mode="over"] { display: block; left: 50%; top: 0; bottom: auto; transform: translateX(-50%); opacity: .5; }
 .stage .loading { position: absolute; inset: 0; display: grid; place-items: center; font: 500 14px/1.4 var(--body); color: #3a4150; }
 .vbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; font: 400 12px/1 var(--mono); }
 .vbar button, .vbar select { padding: 5px 9px; border: 1px solid var(--rule); border-radius: 6px; background: var(--paper);
@@ -282,7 +366,7 @@ footer { padding-top: 24px; font-size: 13px; color: var(--muted); max-width: 70c
   <header>
     <p class="kicker">Kamae · {{COUNT}}</p>
     <h1>Technique library</h1>
-    <p>Each technique is a short script of moves, built into poses and filmed by the Kamae posing engine. Tori wears the hakama, Uke the gi with the coloured belt. The falls come first: every kind of ukemi the techniques use, Uke on his own. Click a phase to jump the video to it. Switch a technique to 3D to walk round it: drag to turn the view, scroll or pinch to zoom, right-drag or two fingers to move it, and play it as slowly as you like or a frame at a time, forward and back.</p>
+    {{ABOUT_CAPTURES}}<p>Each technique is a short script of moves, built into poses and filmed by the Kamae posing engine. Tori wears the hakama, Uke the gi with the coloured belt. The falls come first: every kind of ukemi the techniques use, Uke on his own. Click a phase to jump the video to it. Switch a technique to 3D to walk round it: drag to turn the view, scroll or pinch to zoom, right-drag or two fingers to move it, and play it as slowly as you like or a frame at a time, forward and back.</p>
     <nav aria-label="Techniques"><ul>{{INDEX}}</ul></nav>
   </header>
   {{CARDS}}
@@ -319,15 +403,17 @@ for (const list of document.querySelectorAll('.phases')) {
 
 def main():
     items = collect()
-    if not items:
+    captures = collect_captures()
+    if not items and not captures:
         sys.exit("nothing built yet: run tools/technique.sh on the scripts first")
     if os.path.exists(OUT):
         shutil.rmtree(OUT)
     os.makedirs(OUT)
+    build_captures(captures)
     build_media(items)
     with open(os.path.join(OUT, "index.html"), "w") as f:
-        f.write(page(items))
-    print(os.path.join(OUT, "index.html"), len(items), "techniques")
+        f.write(page(items, captures))
+    print(os.path.join(OUT, "index.html"), len(items), "techniques,", len(captures), "captures")
 
 
 if __name__ == "__main__":

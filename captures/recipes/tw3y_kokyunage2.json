@@ -1,0 +1,13 @@
+{
+ "name": "Tsuzukiwaza 3: morotedori kokyunage, in a figure of eight, first teacher",
+ "source": "a private film, not for publication",
+ "clip": "tw3y.mp4",
+ "start": 24.2, "end": 27.0, "fps": 10,
+ "people": [[420, 145], [208, 220]],
+ "film_tilt": 4.5,
+ "uke_hakama": true,
+ "by": "teacher 1",
+ "attack": "morotedori", "technique": "kokyunage",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye in two films; one side of two"
+}

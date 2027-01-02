@@ -9,3 +9,8 @@ tests/out/**
 build/
 .claude/worktrees/
 techniques/build/
+# Clips are other people's; what is captured from them is worked out again from the recipe.
+captures/clips/
+captures/build/
+__pycache__/
+captures/*.json

@@ -1,0 +1,14 @@
+{
+ "name": "Tsuzukiwaza 7: shomenuchi sankyo, second teacher",
+ "source": "a private film, not for publication",
+ "clip": "tw7w.mp4",
+ "start": 55.4, "end": 59.4, "fps": 10,
+ "people": [[445, 225], [272, 220]],
+ "at": ["59.0 tori 387,184,480,307"],
+ "film_tilt": 3,
+ "uke_hakama": true,
+ "by": "teacher 2",
+ "attack": "shomenuchi", "technique": "sankyo",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye; one side of two"
+}

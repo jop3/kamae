@@ -1,0 +1,14 @@
+{
+ "name": "Tsuzukiwaza 3: morotedori kotegaeshi, pinned, second teacher",
+ "source": "a private film, not for publication",
+ "clip": "tw3w.mp4",
+ "start": 46.8, "end": 50.0, "fps": 10,
+ "people": [[385, 210], [238, 215]],
+ "at": ["48.00 tori 291,187,342,306", "48.00 uke 321,190,386,316"],
+ "film_tilt": -0.5,
+ "uke_hakama": true,
+ "by": "teacher 2",
+ "attack": "morotedori", "technique": "kotegaeshi",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye in two films; one side of two"
+}

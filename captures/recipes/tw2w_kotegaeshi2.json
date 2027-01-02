@@ -1,0 +1,13 @@
+{
+ "name": "Tsuzukiwaza 2: ushiro_katatedori kotegaeshi at the second hand, second teacher",
+ "source": "a private film, not for publication",
+ "clip": "tw2w.mp4",
+ "start": 58.4, "end": 61.8, "fps": 10,
+ "people": [[175, 210], [412, 210]],
+ "at": ["59.92 tori 297,160,361,320", "60.52 tori 357,168,430,313", "60.80 tori 360,167,437,313", "61.60 uke 323,217,483,313", "61.60 tori 393,183,453,227", "61.72 uke 340,223,493,317", "61.72 tori 377,183,433,235"],
+ "uke_hakama": true,
+ "by": "teacher 2",
+ "attack": "ushiro_katatedori", "technique": "kotegaeshi",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye in two films; one side of two"
+}

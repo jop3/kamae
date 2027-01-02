@@ -1,0 +1,14 @@
+{
+ "name": "Tsuzukiwaza 4: ryotedori tenchinage, second teacher",
+ "source": "a private film, not for publication",
+ "clip": "tw4w.mp4",
+ "start": 33.6, "end": 36.3, "fps": 10,
+ "people": [[382, 225], [170, 235]],
+ "at": ["35.12 tori 154,174,240,329", "35.12 uke 215,160,341,334", "35.72 tori 240,169,320,336", "35.72 uke 120,248,295,342"],
+ "film_tilt": 0,
+ "uke_hakama": true,
+ "by": "teacher 2",
+ "attack": "ryotedori", "technique": "tenchinage",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye; one side of two"
+}

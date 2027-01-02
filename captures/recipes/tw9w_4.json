@@ -1,0 +1,13 @@
+{
+ "name": "mae_geri, second teacher, 4",
+ "source": "a private film, not for publication",
+ "clip": "tw9w.mp4",
+ "start": 42.3, "end": 43.5, "fps": 10,
+ "people": [[528, 223], [357, 227]],
+ "film_tilt": 1.5,
+ "uke_hakama": true,
+ "by": "teacher 2",
+ "attack": "mae_geri",
+ "hands": false,
+ "note": "only the attack; its name is the title of the series"
+}

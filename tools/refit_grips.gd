@@ -69,6 +69,7 @@ func _initialize() -> void:
 				push_error("could not re-take %s" % grip.describe())
 		await settle(4)
 		var out: Dictionary = await PoseFile.capture_baked(scene, director, null, data.get("name", slug))
+		out["camera"] = data.get("camera")   # there is no camera here to read it from: keep the pose's own
 		var err := PoseFile.save(path, out)
 		assert(err == OK, "could not write %s" % path)
 		print("%s: %d grips re-seated, worst grip error %.4f" % [slug, refit, director.worst_error()])

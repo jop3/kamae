@@ -1,10 +1,11 @@
 # From a video to a technique
 
+> To have the filmed movement itself, frame by frame, use `docs/video-capture.md`. This page is for
+> writing a clean technique script after a clip.
+
 A technique video is turned into a technique script (`docs/technique-scripts.md`) by *reading* it:
 looking at frames, naming the phases, and writing down where the feet go, what the hands hold and
-how Uke moves. Pose estimation (MediaPipe, `tools/video_pipeline/`) helps where two people stand
-apart and fails exactly where a technique happens — at contact, when one body hides the other —
-so it is a supplement here, not the method.
+how Uke moves.
 
 ## 1. Find the techniques in the clip
 

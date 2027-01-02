@@ -1,0 +1,14 @@
+{
+ "name": "Tsuzukiwaza 3: morotedori kokyunage, turning, second teacher",
+ "source": "a private film, not for publication",
+ "clip": "tw3w.mp4",
+ "start": 16.9, "end": 19.7, "fps": 10,
+ "people": [[460, 210], [258, 230]],
+ "at": ["18.00 tori 284,190,398,337", "18.00 uke 396,202,482,330", "18.12 tori 281,177,391,338", "18.12 uke 390,210,485,336", "18.40 tori 279,132,372,337", "18.40 uke 343,178,479,338", "18.72 tori 272,152,371,336", "18.72 uke 317,190,413,347", "19.00 tori 273,165,419,336", "19.00 uke 255,254,409,348", "19.32 tori 261,168,407,333", "19.32 uke 282,241,457,346", "19.52 tori 242,171,341,335", "19.52 uke 269,244,466,348"],
+ "film_tilt": -0.5,
+ "uke_hakama": true,
+ "by": "teacher 2",
+ "attack": "morotedori", "technique": "kokyunage",
+ "hands": false,
+ "note": "named from the order of the techniques in the series, checked by eye in two films; one side of two"
+}
