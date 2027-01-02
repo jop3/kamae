@@ -5,7 +5,7 @@
  "start": 10.4, "end": 12.9, "fps": 10,
  "people": [[500, 210], [188, 215]],
  "at": ["12.52 uke 160,285,392,353"],
- "film_tilt": -2,
+ "film_tilt": -0.5,
  "uke_hakama": true,
  "by": "teacher 2",
  "attack": "morotedori", "technique": "ikkyo",

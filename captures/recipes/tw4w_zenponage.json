@@ -5,7 +5,7 @@
  "start": 41.0, "end": 43.3, "fps": 10,
  "people": [[270, 220], [490, 225]],
  "at": ["42.80 tori 314,183,406,312", "42.80 uke 234,219,343,318", "43.12 tori 407,177,491,312", "43.12 uke 225,202,321,318"],
- "film_tilt": -1,
+ "film_tilt": 0,
  "uke_hakama": true,
  "by": "teacher 2",
  "attack": "ryotedori", "technique": "zenponage",

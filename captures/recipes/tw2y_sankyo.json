@@ -4,7 +4,7 @@
  "clip": "tw2y.mp4",
  "start": 50.8, "end": 53.9, "fps": 10,
  "people": [[150, 160], [425, 150]],
- "film_tilt": 6,
+ "film_tilt": 5.5,
  "uke_hakama": true,
  "by": "teacher 1",
  "attack": "ushiro_katatedori", "technique": "sankyo",

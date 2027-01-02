@@ -38,6 +38,8 @@ Two series: seven techniques against katatedori by three pairs (`captures/recipe
   nearest film, which helps with attacks, does not help here either: 28 to 36 of 49 against 34, by how it is done.
 - With Tsuzukiwaza 2 and 4 in, 79 rounds: 21 are named rightly, 1 wrongly, 6 are "probably" and right, 51 not known; the right name is among the first three for 69.
   Zenponage and kirikaeshi are taken for each other: both end in a throw forwards.
+- With Tsuzukiwaza 3 in as well, 91 rounds, and everything captured again with the camera's turning followed along bare walls too (2027-01-02, `docs/video-capture.md`):
+  25 named rightly, 1 wrongly, 12 "probably" and right, 4 "probably" and wrong, 49 not known, 82 among the first three. Before they were captured again it was 22, 2, 9, 2, 56 and 82.
 - "Probably" came later, with 49 filmed rounds: the nearest name is right for 34, and for 21 of the 24 with at most 0.9 of the way to the second. **It cannot tell
   a technique it has never seen**: with the right name taken out of the library, 15 of the 49 still get a name, 2 of them without the "probably".
 - The attack was found in 2 of 14 with the catalogue, one still pose for each attack: Uke reaching for a wrist passes through something like a punch.
@@ -50,24 +52,25 @@ discriminant over the touch and half a second after it), and the two are added u
 
 | Attack | Nearest is right |
 |---|---|
-| mae_geri | 7 of 7 |
-| katatedori | 25 of 27 |
-| ryokatadori | 9 of 11 |
-| shomenuchi | 13 of 16 |
-| morotedori | 14 of 18 |
-| ushiro_katatedori | 20 of 26 |
-| ryotedori | 16 of 23 |
-| yokomenuchi | 14 of 22 |
+| mae_geri | 6 of 7 |
+| katatedori | 24 of 27 |
+| ryotedori | 19 of 23 |
+| ryokatadori | 8 of 11 |
+| ushiro_katatedori | 19 of 26 |
+| shomenuchi | 11 of 16 |
+| morotedori | 20 of 30 |
+| yokomenuchi | 10 of 22 |
 | katadori_menuchi | 3 of 9 |
-| chudan_tsuki | 4 of 17 |
+| chudan_tsuki | 5 of 17 |
 | ushiro_ryokatadori | 2 of 8 |
 
-127 of 184 (2027-01-01). It was 102 of 159 before the captures took account of who is the taller (`docs/video-capture.md`); then the closest film alone had 89 and the
+127 of 196 (2027-01-02). The same films gave 133 before they were captured again with a better camera. Neither number is that sure: changing a little when a hand counts
+as touching gives anything from 127 to 135, so a difference of five or so says nothing. It was 127 of 184 before Tsuzukiwaza 3, 102 of 159 before the captures took account of who is the taller (`docs/video-capture.md`); then the closest film alone had 89 and the
 traits alone 94. They are wrong about different films, so together they are better, and for both teachers. Morotedori and ryotedori were never right while there was one teacher or a few short clips of them to go by; more films, and
 clips that go on for a second after the touch, did that.
 
-**How sure**: the two ways agree on 105 of 184, 89 rightly. With a clear lead besides (28) the plain name is given, rightly each time; the other 77 are "probably ...",
-61 rightly. The limit for a clear lead was chosen on these same films.
+**How sure**: the two ways agree on 111 of 196, 91 rightly. With a clear lead besides (25) the plain name is given, 24 times rightly; the other 86 are "probably ...",
+67 rightly. The limit for a clear lead was chosen on these same films.
 
 Attacks from behind are hard: Uke takes the wrist in front and is behind only later, or comes from behind to begin with, and no two films do it alike.
 Punches are taken for grips, since Tori's hand meets the fist.

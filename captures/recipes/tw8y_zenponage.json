@@ -5,7 +5,7 @@
  "start": 40.2, "end": 42.3, "fps": 10,
  "people": [[235, 140], [530, 165]],
  "at": ["42.0 tori 212,117,380,272", "42.0 uke 97,60,273,275"],
- "film_tilt": 8,
+ "film_tilt": 4,
  "uke_hakama": true,
  "by": "teacher 1",
  "attack": "yokomenuchi", "technique": "zenponage",

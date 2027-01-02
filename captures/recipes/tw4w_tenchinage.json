@@ -4,7 +4,7 @@
  "clip": "tw4w.mp4",
  "start": 27.4, "end": 29.2, "fps": 10,
  "people": [[330, 225], [115, 235]],
- "film_tilt": -1,
+ "film_tilt": 0,
  "uke_hakama": true,
  "by": "teacher 2",
  "attack": "ryotedori", "technique": "tenchinage",

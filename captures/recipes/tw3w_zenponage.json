@@ -4,7 +4,7 @@
  "clip": "tw3w.mp4",
  "start": 31.7, "end": 34.1, "fps": 10,
  "people": [[425, 210], [138, 220]],
- "film_tilt": -2,
+ "film_tilt": -0.5,
  "uke_hakama": true,
  "by": "teacher 2",
  "attack": "morotedori", "technique": "zenponage",
