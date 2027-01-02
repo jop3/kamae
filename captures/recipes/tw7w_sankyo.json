@@ -4,6 +4,7 @@
  "clip": "tw7w.mp4",
  "start": 55.4, "end": 59.4, "fps": 10,
  "people": [[445, 225], [272, 220]],
+ "at": ["59.0 tori 387,184,480,307"],
  "film_tilt": 3,
  "uke_hakama": true,
  "by": "teacher 2",
