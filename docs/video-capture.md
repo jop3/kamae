@@ -122,7 +122,9 @@ movements that are known; `tests/test_capture.gd` holds the tool to the file, bo
   fingers close on, with a fast shutter. Both whole bodies must still be in the picture: a film of hands alone is not handled.
 - **A weapon behind a body is a guess**, from the hands and the frames around it, and so is the tip of a cut fast enough to blur. Which way the edge
   faces is assumed: away from the holder. A bokken in one hand or left-handed, a tanto, and a weapon taken from one by the other are not handled. The stick has to be darker than what is behind it.
-- **The camera may turn and zoom, not walk.** A walking camera shows as people gliding.
+- **The camera may turn and zoom, not walk.** A walking camera shows as people gliding. Its turn is read from the background; along a bare wall
+  from faint stains and seams, most of whose matches are wrong, but the right ones all tell of one turn (`camera.turned`, a few tenths of a degree). When
+  even that fails, the capture says at which seconds "the background was lost", and takes the camera to stand still there: do not overlook that line.
 - **Two cameras are not combined**, though two captures of the same technique can be compared.
 
 ## The file
