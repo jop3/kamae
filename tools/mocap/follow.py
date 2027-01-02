@@ -128,5 +128,17 @@ class Follower:
         got[1]["low"] = np.where(first, np.minimum(b, -4), b)
 
 
+def filled(on, box, w, h):
+    """How well an outline [256, 256] fills a box of them: 1 when it reaches all its sides, near 0 for a
+    scrap or a scatter of dots."""
+    ys, xs = np.nonzero(cv2.morphologyEx(on.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)))
+    if not len(xs):
+        return 0.0
+    a = np.array([xs.min() * w, ys.min() * h, (xs.max() + 1) * w, (ys.max() + 1) * h]) / 256.0
+    b = np.array(box[:4], float)
+    both = np.prod(np.maximum(np.minimum(a[2:], b[2:]) - np.maximum(a[:2], b[:2]), 0))
+    return float(both / (np.prod(a[2:] - a[:2]) + np.prod(b[2:] - b[:2]) - both))
+
+
 def mask(low, w, h):
     return cv2.resize(low.astype(np.float32), (w, h), interpolation=cv2.INTER_LINEAR) > 0
